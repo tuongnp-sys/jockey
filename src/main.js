@@ -26,11 +26,15 @@ async function main() {
   const ui = new UI(container);
   const game = new Game({ canvas, constants, skills, campaign, buffs, ui });
 
-  setupPwa(() => game.showMenu());
+  setupPwa(() => {
+    if (ui.isInstallGuideOpen()) ui.onPwaInstallable();
+  });
 
-  ui.on('installPwa', async () => {
-    await promptInstall();
-    game.showMenu();
+  ui.on('openInstallGuide', () => ui.showInstallGuide());
+  ui.on('closeInstallGuide', () => game.showMenu());
+  ui.on('tryNativeInstall', async () => {
+    const result = await promptInstall();
+    ui.showInstallGuide(result);
   });
 
   const resize = () => game.resize();

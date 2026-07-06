@@ -1,4 +1,10 @@
-import { canInstallPwa, isStandalonePwa } from './pwa.js';
+import {
+  canInstallPwa,
+  isStandalonePwa,
+  detectInstallPlatform,
+  isSecureContext,
+  isIOSSafari,
+} from './pwa.js';
 import { APP_VERSION } from './version.js';
 
 /** Mô tả ngắn mục tiêu trận — hiển thị trên campaign & pre-race */
@@ -21,6 +27,8 @@ export class UI {
     this.overlay = document.createElement('div');
     this.overlay.id = 'ui-overlay';
     this.root.appendChild(this.overlay);
+    this._installGuideOpen = false;
+    this._lastInstallResult = null;
   }
 
   on(event, fn) {
@@ -42,11 +50,13 @@ export class UI {
   }
 
   showMenu(soundOn = true, progress = {}) {
+    this._installGuideOpen = false;
     const name = progress.playerName || 'Nài Bò';
     const morale = progress.metaMorale ?? 0;
-    const installBtn = isStandalonePwa()
-      ? ''
-      : `<button class="btn btn-secondary btn-install" data-action="installPwa" hidden>📲 Cài lên màn hình</button>`;
+    const installed = isStandalonePwa();
+    const offlineBtn = installed
+      ? `<p class="pwa-installed-hint">✅ Đã cài app — mở từ icon <strong>Đua Bò</strong> để chơi offline</p>`
+      : `<button class="btn btn-secondary btn-install" data-action="openInstallGuide">📲 Chơi offline (cài app)</button>`;
     this.overlay.innerHTML = `
       <div class="screen screen-menu">
         <span class="beta-badge">BETA ${APP_VERSION}</span>
@@ -55,29 +65,113 @@ export class UI {
         <p class="meta-badge">🔥 Nhuệ Khí: ${morale}</p>
         <button class="btn btn-primary" data-action="start">BẮT ĐẦU</button>
         <button class="btn btn-secondary" data-action="leaderboard">🏆 BẢNG XẾP HẠNG</button>
-        ${installBtn}
+        ${offlineBtn}
         <div class="name-row">
           <input type="text" id="player-name" maxlength="16" placeholder="Tên nài bò" value="${name}">
           <button class="btn btn-small" data-action="saveName">Lưu</button>
         </div>
         <button class="btn btn-ghost" data-action="toggleSound">${soundOn ? '🔊' : '🔇'} Âm thanh</button>
-        <p class="pwa-hint">Mở online 1 lần → 📲 Cài lên màn hình → chơi offline</p>
+        <p class="pwa-hint">Mở online 1 lần → cài app → chơi không cần mạng</p>
       </div>
     `;
     this.overlay.querySelector('[data-action="start"]')?.addEventListener('click', () => this._emit('start'));
     this.overlay.querySelector('[data-action="leaderboard"]')?.addEventListener('click', () => this._emit('leaderboard'));
     this.overlay.querySelector('[data-action="toggleSound"]')?.addEventListener('click', () => this._emit('toggleSound'));
-    this.overlay.querySelector('[data-action="installPwa"]')?.addEventListener('click', () => this._emit('installPwa'));
+    this.overlay.querySelector('[data-action="openInstallGuide"]')?.addEventListener('click', () => this._emit('openInstallGuide'));
     this.overlay.querySelector('[data-action="saveName"]')?.addEventListener('click', () => {
       const input = this.overlay.querySelector('#player-name');
       this._emit('saveName', input?.value ?? '');
     });
-    this._refreshInstallButton();
   }
 
-  _refreshInstallButton() {
-    const btn = this.overlay.querySelector('[data-action="installPwa"]');
-    if (btn && canInstallPwa()) btn.hidden = false;
+  /** Gọi khi trình duyệt sẵn sàng hiện hộp thoại cài (Android/PC Chrome) */
+  onPwaInstallable() {
+    if (this._installGuideOpen) this.showInstallGuide(this._lastInstallResult);
+  }
+
+  isInstallGuideOpen() {
+    return this._installGuideOpen;
+  }
+
+  /**
+   * @param {{ status: 'accepted'|'dismissed'|'unavailable' }|null} installResult
+   */
+  showInstallGuide(installResult = null) {
+    if (installResult) this._lastInstallResult = installResult;
+    this._installGuideOpen = true;
+
+    const platform = detectInstallPlatform();
+    const standalone = isStandalonePwa();
+    const secure = isSecureContext();
+    const canNative = canInstallPwa();
+
+    let statusBanner = '';
+    if (standalone) {
+      statusBanner = '<p class="install-status install-ok">✅ Đã cài app. Mở từ icon <strong>Đua Bò</strong> trên màn hình — chơi offline được.</p>';
+    } else if (this._lastInstallResult?.status === 'accepted') {
+      statusBanner = '<p class="install-status install-ok">✅ Cài thành công! Thoát trình duyệt và mở icon <strong>Đua Bò</strong>.</p>';
+    } else if (this._lastInstallResult?.status === 'dismissed') {
+      statusBanner = '<p class="install-status install-warn">Đã huỷ cài. Làm theo bước bên dưới hoặc dùng menu trình duyệt.</p>';
+    } else if (!secure) {
+      statusBanner = '<p class="install-status install-warn">⚠️ Cần mở link <strong>HTTPS</strong> (ví dụ Vercel). Địa chỉ <code>http://IP-máy</code> thường không cài được.</p>';
+    }
+
+    const steps = this._installStepsHtml(platform, canNative);
+    const nativeBtn = !standalone && canNative
+      ? '<button class="btn btn-primary" data-action="tryNativeInstall">Cài ngay (1 chạm)</button>'
+      : '';
+
+    this.overlay.innerHTML = `
+      <div class="screen screen-install-guide">
+        <button class="btn btn-ghost btn-back" data-action="closeInstallGuide">← Quay menu</button>
+        <h2>📲 Chơi offline</h2>
+        <p class="install-lead">Mở game <strong>có mạng 1 lần</strong> → cài app → sau đó chơi không cần WiFi/4G.</p>
+        ${statusBanner}
+        <div class="install-steps">${steps}</div>
+        ${nativeBtn}
+        <p class="install-foot">Sau khi cài: tắt mạng thử mở lại từ icon app.</p>
+      </div>
+    `;
+    this.overlay.querySelector('[data-action="closeInstallGuide"]')?.addEventListener('click', () => this._emit('closeInstallGuide'));
+    this.overlay.querySelector('[data-action="tryNativeInstall"]')?.addEventListener('click', () => this._emit('tryNativeInstall'));
+  }
+
+  /** @param {import('./pwa.js').InstallPlatform} platform */
+  _installStepsHtml(platform, canNative) {
+    if (platform === 'ios') {
+      const browserNote = isIOSSafari()
+        ? '<p class="install-tip">✓ Bạn đang dùng Safari — đúng rồi.</p>'
+        : '<p class="install-tip install-warn-inline">⚠️ Mở link này bằng <strong>Safari</strong> (copy URL → Safari), không dùng Chrome/Facebook.</p>';
+      return `
+        ${browserNote}
+        <ol class="install-ol">
+          <li>Chạm nút <strong>Chia sẻ</strong> <span class="install-icon-hint">□↑</span> dưới cùng màn hình</li>
+          <li>Chọn <strong>Thêm vào Màn hình chính</strong></li>
+          <li>Chạm <strong>Thêm</strong> → icon <strong>Đua Bò</strong> xuất hiện</li>
+        </ol>
+      `;
+    }
+    if (platform === 'android') {
+      const extra = canNative
+        ? '<p class="install-tip">Hoặc bấm <strong>Cài ngay</strong> phía trên.</p>'
+        : `<p class="install-tip">Chrome: <strong>⋮</strong> menu → <strong>Cài ứng dụng</strong> hoặc <strong>Thêm vào Màn hình chính</strong>.</p>`;
+      return `
+        <ol class="install-ol">
+          <li>Dùng <strong>Chrome</strong>, mở link game <strong>HTTPS</strong></li>
+          <li>${canNative ? 'Bấm <strong>Cài ngay</strong> hoặc menu ⋮ → Cài ứng dụng' : 'Menu ⋮ → <strong>Cài ứng dụng</strong>'}</li>
+          <li>Mở từ icon <strong>Đua Bò</strong> trên màn hình</li>
+        </ol>
+        ${extra}
+      `;
+    }
+    return `
+      <ol class="install-ol">
+        <li>Dùng <strong>Chrome</strong> hoặc <strong>Edge</strong></li>
+        <li>${canNative ? 'Bấm <strong>Cài ngay</strong> hoặc icon <strong>⊕</strong> trên thanh địa chỉ' : 'Thanh địa chỉ: icon <strong>⊕ Cài đặt</strong> hoặc menu ⋮ → <strong>Cài ứng dụng</strong>'}</li>
+        <li>Mở app <strong>Đua Bò</strong> từ menu Start / desktop</li>
+      </ol>
+      ${canNative ? '<p class="install-tip">Nút <strong>Cài ngay</strong> phía trên là cách nhanh nhất.</p>' : ''}
+    `;
   }
 
   showTutorial() {

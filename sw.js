@@ -1,4 +1,4 @@
-const CACHE = 'jockey-v1.7-beta';
+const CACHE = 'jockey-v1.7.1-install-guide';
 const ASSETS = [
   './',
   './index.html',
