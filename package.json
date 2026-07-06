@@ -1,0 +1,15 @@
+{
+  "name": "jockey",
+  "version": "1.7.0-beta",
+  "description": "Đua Bò Bảy Núi — H5 game Vòng Hô + Vòng Thả",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate-assets": "node scripts/generate-assets.mjs",
+    "start": "npx --yes serve -p 8080",
+    "predeploy": "node scripts/generate-assets.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

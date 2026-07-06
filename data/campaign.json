@@ -1,0 +1,201 @@
+{
+  "rounds": [
+    {
+      "id": "phum_soc",
+      "name": "Giải Phum Sóc",
+      "subtitle": "Học luật · Thế Đuổi",
+      "theme": "Sân ruộng sau chùa, khán giả ôn hòa",
+      "opponentName": "Đội Làng Phum Sóc",
+      "unlockStarsRequired": 0,
+      "matches": [
+        {
+          "id": "phum_soc_1",
+          "name": "Trận 1 — Làm quen",
+          "role": "chaser",
+          "aiTier": "easy",
+          "hoDuration": 15,
+          "trackLength": 60,
+          "timingPeriod": 1.8,
+          "focusRingSpeed": 30,
+          "skill": null,
+          "tutorial": true,
+          "goalHint": "Học Vòng Hô + châm bò · Đuổi sát giẫm bừa"
+        },
+        {
+          "id": "phum_soc_2",
+          "name": "Trận 2 — Giữ làn",
+          "role": "chaser",
+          "aiTier": "easy",
+          "hoDuration": 16,
+          "trackLength": 65,
+          "timingPeriod": 1.7,
+          "focusRingSpeed": 32,
+          "skill": null,
+          "goalHint": "Tập Vòng Hô (giữ làn bùn) · Đuổi giẫm bừa"
+        },
+        {
+          "id": "phum_soc_3",
+          "name": "Trận 3 — Sát nút",
+          "role": "chaser",
+          "aiTier": "easy",
+          "hoDuration": 18,
+          "trackLength": 70,
+          "timingPeriod": 1.6,
+          "focusRingSpeed": 35,
+          "skill": "god_speed",
+          "skillGift": true,
+          "aiEndBurstMeters": 10,
+          "aiEndBurstMultiplier": 1.3,
+          "goalHint": "Đối thủ tăng tốc cuối · Đuổi sát giẫm bừa"
+        }
+      ]
+    },
+    {
+      "id": "tri_ton",
+      "name": "Giải Huyện Tri Tôn",
+      "subtitle": "Thử thách làn · Thế Chạy",
+      "theme": "Sân ngập nước, bùn văng tung tóe",
+      "opponentName": "Bò Sừng Dài Tri Tôn",
+      "unlockStarsRequired": 5,
+      "matches": [
+        {
+          "id": "tri_ton_1",
+          "name": "Trận 1 — Đuổi",
+          "role": "chaser",
+          "aiTier": "medium",
+          "hoDuration": 17,
+          "trackLength": 70,
+          "timingPeriod": 1.6,
+          "focusRingSpeed": 35,
+          "skill": "god_speed"
+        },
+        {
+          "id": "tri_ton_2",
+          "name": "Trận 2 — Chạy trước",
+          "role": "evader",
+          "aiTier": "medium",
+          "hoDuration": 18,
+          "trackLength": 75,
+          "timingPeriod": 1.5,
+          "focusRingSpeed": 38,
+          "skill": "mud_shield",
+          "mudLanePenalty": true
+        },
+        {
+          "id": "tri_ton_3",
+          "name": "Trận 3 — Bùn lún",
+          "role": "evader",
+          "aiTier": "medium",
+          "hoDuration": 19,
+          "trackLength": 78,
+          "timingPeriod": 1.5,
+          "focusRingSpeed": 40,
+          "skill": "mud_shield",
+          "mudLanePenalty": true,
+          "mudSplashEvent": true
+        },
+        {
+          "id": "tri_ton_4",
+          "name": "Trận 4 — Lưng từng cm",
+          "role": "evader",
+          "aiTier": "medium",
+          "hoDuration": 20,
+          "trackLength": 80,
+          "timingPeriod": 1.4,
+          "focusRingSpeed": 42,
+          "skill": "mud_shield",
+          "pressureDistance": 0.5
+        }
+      ]
+    },
+    {
+      "id": "ta_pa",
+      "name": "Trận Chiến Tà Pạ",
+      "subtitle": "Đấu trí · Nài bò lão luyện",
+      "theme": "Sân vận động rực rỡ, loa bình luận",
+      "opponentName": "Nài Lão Luyện Tà Pạ",
+      "unlockStarsRequired": 12,
+      "matches": [
+        {
+          "id": "ta_pa_1",
+          "name": "Trận 1",
+          "role": "chaser",
+          "aiTier": "hard",
+          "hoDuration": 18,
+          "trackLength": 75,
+          "timingPeriod": 1.4,
+          "focusRingSpeed": 40,
+          "skill": "khmer_roar",
+          "aiZigZag": true
+        },
+        {
+          "id": "ta_pa_2",
+          "name": "Trận 2",
+          "role": "evader",
+          "aiTier": "hard",
+          "hoDuration": 19,
+          "trackLength": 78,
+          "timingPeriod": 1.35,
+          "focusRingSpeed": 42,
+          "skill": "mud_shield",
+          "aiZigZag": true
+        },
+        {
+          "id": "ta_pa_3",
+          "name": "Trận 3 — Mưa dông",
+          "role": "chaser",
+          "aiTier": "hard",
+          "hoDuration": 20,
+          "trackLength": 80,
+          "timingPeriod": 1.3,
+          "focusRingSpeed": 45,
+          "skill": "khmer_roar",
+          "rainEvent": { "startSec": 15, "durationSec": 8 },
+          "palmWineEnabled": true
+        },
+        {
+          "id": "ta_pa_4",
+          "name": "Trận 4 — Nghệ nhân",
+          "role": "chaser",
+          "aiTier": "hard",
+          "hoDuration": 21,
+          "trackLength": 85,
+          "timingPeriod": 1.25,
+          "focusRingSpeed": 45,
+          "skill": "khmer_roar",
+          "aiZigZag": true,
+          "rainEvent": { "startSec": 12, "durationSec": 10 }
+        }
+      ]
+    },
+    {
+      "id": "bay_nui",
+      "name": "Lửa Bảy Núi",
+      "subtitle": "Chung kết · Vua Bò Kiệt Tác",
+      "theme": "Hoàng hôn chân núi Tô",
+      "opponentName": "Vua Bò Kiệt Tác",
+      "unlockStarsRequired": 20,
+      "matches": [
+        {
+          "id": "bay_nui_final",
+          "name": "Trận Vô Địch",
+          "role": "chaser",
+          "aiTier": "boss",
+          "hoDuration": 22,
+          "trackLength": 120,
+          "timingPeriod": 1.2,
+          "focusRingSpeed": 48,
+          "skill": "god_speed",
+          "boss": true,
+          "acts": [
+            { "type": "ho", "meters": 40 },
+            { "type": "chase", "meters": 50, "bossMudShield": true },
+            { "type": "finale", "meters": 30, "slowMo": true }
+          ],
+          "aiEndBurstMeters": 10,
+          "aiEndBurstMultiplier": 1.15
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "god_speed": {
+    "id": "god_speed",
+    "name": "Thần Tốc",
+    "icon": "⚡",
+    "description": "Auto-Perfect 3 giây, tốc độ +50%",
+    "duration": 3,
+    "speedMultiplier": 1.5,
+    "autoPerfect": true
+  },
+  "mud_shield": {
+    "id": "mud_shield",
+    "name": "Sóng Bùn",
+    "icon": "🛡️",
+    "description": "Làm chậm đối thủ 25% trong 2 giây",
+    "duration": 2,
+    "aiSpeedReduction": 0.25
+  },
+  "khmer_roar": {
+    "id": "khmer_roar",
+    "name": "Hú Sóc Miên",
+    "icon": "🐂",
+    "description": "Đối thủ miss 1 nhịp và lệch hướng 1.5 giây",
+    "duration": 1.5,
+    "aiMissForce": true
+  }
+}

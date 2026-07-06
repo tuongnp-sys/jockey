@@ -1,0 +1,77 @@
+{
+  "meta": {
+    "winReward": 2,
+    "starRewardMultiplier": 5,
+    "startingMorale": 20
+  },
+  "morale": {
+    "perfect": 8,
+    "good": 3,
+    "miss": -5,
+    "max": 100,
+    "buffThreshold": 80,
+    "speedBonusPercent": 10,
+    "buffDurationMeters": 10
+  },
+  "hoRound": {
+    "goodThresholdPx": 52,
+    "perfectRadiusScale": 0.42,
+    "missHoldSeconds": 0.55,
+    "missRepeatCooldown": 0.9,
+    "ringSpeedScale": 0.82,
+    "zoneHintSeconds": 8,
+    "maxTotalMisses": 5,
+    "maxConsecutiveMisses": 3,
+    "focusRingRadiusMin": 80,
+    "focusRingRadiusMax": 120,
+    "directionChangeIntervalMin": 2,
+    "directionChangeIntervalMax": 3
+  },
+  "chaseRound": {
+    "timingZones": {
+      "missOuter": 0.2,
+      "goodOuter": 0.35,
+      "perfect": 0.15,
+      "goodInner": 0.35,
+      "missInner": 0.2
+    },
+    "perfectDistanceDelta": 0.8,
+    "goodDistanceDelta": 0.4,
+    "timingGoodPad": 0.2,
+    "comboPerfectCount": 3,
+    "comboBurstMultiplier": 1.5,
+    "evaderWinDistance": 0.3,
+    "slowMoDistance": 1.0,
+    "slowMoTimeScale": 0.4,
+    "finalePerfectCount": 3
+  },
+  "stamina": {
+    "max": 100,
+    "perfectCost": 12,
+    "goodCost": 6,
+    "missRecovery": 2,
+    "exhaustedThreshold": 20,
+    "perfectWindowShrink": 0.3,
+    "palmWineRestore": 40,
+    "palmWineSteerPenalty": 0.2,
+    "palmWineDuration": 5,
+    "rageStaminaThreshold": 15,
+    "rageSpeedBoost": 1.35,
+    "rageTimingFactor": 0.82
+  },
+  "aiTiers": {
+    "easy": { "perfectRate": 0.55, "skillUsage": false, "endBurst": 0 },
+    "medium": { "perfectRate": 0.65, "skillUsage": false, "endBurst": 0.1 },
+    "hard": { "perfectRate": 0.72, "skillUsage": true, "endBurst": 0.15 },
+    "boss": { "perfectRate": 0.78, "skillUsage": true, "endBurst": 0.15 }
+  },
+  "colors": {
+    "mud": "#5C4033",
+    "morale": "#FFB800",
+    "danger": "#E63946",
+    "water": "#2A9D8F",
+    "perfect": "#FFD700",
+    "good": "#90EE90",
+    "miss": "#888888"
+  }
+}

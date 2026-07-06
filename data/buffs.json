@@ -1,0 +1,35 @@
+{
+  "steady_hand": {
+    "id": "steady_hand",
+    "name": "Tay Vững",
+    "icon": "🤲",
+    "description": "Vòng Hô: thêm 1.5 giây không tính lệch làn",
+    "cost": 12,
+    "effect": { "graceBonus": 1.5 }
+  },
+  "sharp_eye": {
+    "id": "sharp_eye",
+    "name": "Mắt Tinh",
+    "icon": "👁️",
+    "description": "Vòng Thả: vùng Perfect rộng hơn 3%",
+    "cost": 15,
+    "effect": { "perfectWindowBonus": 0.03 }
+  },
+  "war_cry": {
+    "id": "war_cry",
+    "name": "Chiến Ý",
+    "icon": "🔥",
+    "description": "Bắt đầu Vòng Thả với Nhuệ Khí cao (+15 điểm)",
+    "cost": 18,
+    "effect": { "moraleStartBonus": 15 }
+  },
+  "retry_charm": {
+    "id": "retry_charm",
+    "name": "Bùa Thử Lại",
+    "icon": "🍀",
+    "description": "Nhận 1 lượt thử lại (tối đa 3)",
+    "cost": 25,
+    "effect": { "retryToken": 1 },
+    "maxTokens": 3
+  }
+}

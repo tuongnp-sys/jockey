@@ -1,0 +1,10 @@
+{
+  "mode": "pixel",
+  "frameWidth": 140,
+  "frameHeight": 78,
+  "frames": 2,
+  "anchorX": 70,
+  "anchorY": 38,
+  "plowX": 4,
+  "plowY": 62
+}

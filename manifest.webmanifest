@@ -1,0 +1,32 @@
+{
+  "name": "Đua Bò Bảy Núi — Đấu Trường Bùn Nước",
+  "short_name": "Đua Bò",
+  "description": "Game đua bò vùng Bảy Núi: Vòng Hô + Vòng Thả, giẫm bừa đối thủ!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#1a1a2e",
+  "theme_color": "#2A9D8F",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
