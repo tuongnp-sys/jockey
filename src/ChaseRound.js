@@ -2,6 +2,7 @@ import { clamp } from './config.js';
 import { drawSky, drawCrowd } from './RoundTheme.js';
 import { drawBuffalo, drawLabel, getPlowPosition, drawPlowLink, getTeamScale } from './Sprites.js';
 import { parseBossActs, getBossChaseAct, getBossActLabel } from './BossActs.js';
+import { t, canvasFont } from './i18n.js';
 
 export class ChaseRound {
   constructor({ canvas, match, constants, skills, ai, playerMorale, mudLaneDebuff, theme, particles, audio, buffEffects = {}, playerName, opponentName, onEvent }) {
@@ -70,6 +71,7 @@ export class ChaseRound {
     this.bossActs = parseBossActs(match.acts, match.trackLength);
     this.bossChaseAct = this.bossActs ? 2 : 0;
     this.actBanner = '';
+    this.actBannerKey = '';
     this.actBannerTimer = 0;
     this.chaseTutorialHint = !!match.tutorial;
 
@@ -80,6 +82,9 @@ export class ChaseRound {
     }
 
     this.feedbackText = '';
+    this.feedbackKey = '';
+    this.feedbackParams = {};
+    this.stompWarnKey = '';
     this.feedbackTimer = 0;
     this.shakeTimer = 0;
     this.lastHitQuality = null;
@@ -94,20 +99,25 @@ export class ChaseRound {
 
   _bindInput() {
     const onTap = (e) => {
-      if (e.target.closest('.hud-top, .hud-bottom, .btn-skill, .btn-item')) return;
+      if (e.target.closest('.hud-top, .hud-bottom, .btn-skill, .btn-item, .lang-toggle')) return;
       e.preventDefault();
       if (this.finished) return;
       if (this.mudSplashActive && !this.mudSplashDodged) {
         this.mudSplashDodged = true;
         this.mudSplashActive = false;
-        this.feedbackText = 'Né!';
-        this.feedbackTimer = 0.5;
+        this._setFeedback('chase.feedback.dodge');
         return;
       }
       this._onTimingTap();
     };
     this.inputEl.addEventListener('pointerdown', onTap, { capture: true });
     this._cleanup = () => this.inputEl.removeEventListener('pointerdown', onTap, { capture: true });
+  }
+
+  _setFeedback(key, params = {}, duration = 0.5) {
+    this.feedbackKey = key;
+    this.feedbackParams = params;
+    this.feedbackTimer = duration;
   }
 
   _getTimingBandWidths() {
@@ -160,18 +170,24 @@ export class ChaseRound {
       this.perfectCount += 1;
       this.perfectStreak += 1;
       const sign = this.role === 'chaser' ? '−' : '+';
-      this.feedbackText = `Xà-lót! (${sign}${this.chaseCfg.perfectDistanceDelta}m)`;
+      this._setFeedback('chase.feedback.perfect', {
+        sign,
+        delta: this.chaseCfg.perfectDistanceDelta,
+      });
       if (!this.rageMode) this.stamina -= this.staminaCfg.perfectCost;
       this.audio?.playPerfect();
     } else if (quality === 'good') {
       this.perfectStreak = 0;
       const sign = this.role === 'chaser' ? '−' : '+';
-      this.feedbackText = `Khá (${sign}${this.chaseCfg.goodDistanceDelta}m)`;
+      this._setFeedback('chase.feedback.good', {
+        sign,
+        delta: this.chaseCfg.goodDistanceDelta,
+      });
       if (!this.rageMode) this.stamina -= this.staminaCfg.goodCost;
       this.audio?.playGood();
     } else {
       this.perfectStreak = 0;
-      this.feedbackText = this.role === 'chaser' ? 'Trượt — không tiến' : 'Trượt — không tăng tốc';
+      this._setFeedback(this.role === 'chaser' ? 'chase.feedback.missChaser' : 'chase.feedback.missEvader');
       if (!this.rageMode) {
         this.stamina = clamp(this.stamina + this.staminaCfg.missRecovery, 0, this.staminaCfg.max);
       }
@@ -186,7 +202,7 @@ export class ChaseRound {
     let multiplier = 1;
     if (this.perfectStreak >= this.chaseCfg.comboPerfectCount) {
       multiplier = this.chaseCfg.comboBurstMultiplier;
-      this.feedbackText = 'Sét Bùn!';
+      this._setFeedback('chase.feedback.combo', {}, 0.5);
       this.shakeTimer = 0.4;
       this.onEvent({ type: 'combo' });
       this.audio?.playCombo();
@@ -238,17 +254,14 @@ export class ChaseRound {
 
     if (skillId === 'god_speed') {
       this.autoPerfectUntil = performance.now() + (skill.duration ?? 3) * 1000;
-      this.feedbackText = 'Thần Tốc!';
-      this.feedbackTimer = 1;
+      this._setFeedback('chase.feedback.godSpeed', {}, 1);
     } else if (skillId === 'mud_shield') {
       this.ai.slow(skill.aiSpeedReduction ?? 0.25, (skill.duration ?? 2) * 1000);
-      this.feedbackText = 'Sóng Bùn!';
-      this.feedbackTimer = 1;
+      this._setFeedback('chase.feedback.mudShield', {}, 1);
     } else if (skillId === 'khmer_roar') {
       this.ai.forceMiss();
       this.ai.stun((skill.duration ?? 1.5) * 1000);
-      this.feedbackText = 'Hú Sóc Miên!';
-      this.feedbackTimer = 1;
+      this._setFeedback('chase.feedback.khmerRoar', {}, 1);
     }
     return true;
   }
@@ -261,8 +274,7 @@ export class ChaseRound {
     this.palmWineUsed = true;
     this.rageMode = true;
     this.rageTimer = this.staminaCfg.palmWineDuration ?? 5;
-    this.feedbackText = 'HĂNG MÁU!';
-    this.feedbackTimer = 1.2;
+    this._setFeedback('chase.feedback.rage', {}, 1.2);
     this.shakeTimer = 0.3;
     this.onEvent?.({ type: 'rage' });
     return true;
@@ -276,9 +288,10 @@ export class ChaseRound {
   _triggerActBanner(actIndex) {
     const label = getBossActLabel(this.bossActs, actIndex);
     if (!label) return;
+    this.actBannerKey = label;
     this.actBanner = label;
     this.actBannerTimer = 2.5;
-    this.onEvent?.({ type: 'bossAct', act: actIndex, label });
+    this.onEvent?.({ type: 'bossAct', act: actIndex, label: t(label) });
   }
 
   update(dt) {
@@ -377,7 +390,7 @@ export class ChaseRound {
       this.mudSplashActive = false;
       this.playerSpeedMod *= 0.5;
       this.shakeTimer = 1;
-      this.feedbackText = 'Choáng!';
+      this._setFeedback('chase.feedback.stunned', {}, 0.6);
       this.onEvent({ type: 'stun' });
     }
 
@@ -423,7 +436,8 @@ export class ChaseRound {
       if (this.distance <= 0) {
         if (!this.stompBurstDone) {
           this.stompFlashTimer = 0.6;
-          this.stompWarnText = 'GIẪM BỪA — THẮNG!';
+          this.stompWarnKey = 'chase.stomp.win';
+          this.stompWarnText = '';
           this.stompWarnTimer = 1;
           this.stompBurstDone = true;
           this.stompDelayDone = true;
@@ -438,14 +452,17 @@ export class ChaseRound {
       } else if (this.distance <= 0.3) {
         this.shakeTimer = 0.15;
         this.pressurePulse = 1;
-        this.stompWarnText = 'CHẠM BỪA!';
+        this.stompWarnKey = 'chase.stomp.hit';
+        this.stompWarnText = '';
         this.stompWarnTimer = 0.4;
       } else if (this.distance <= 1) {
         this.pressurePulse = 0.6;
-        this.stompWarnText = 'SẮP GIẪM BỪA!';
+        this.stompWarnKey = 'chase.stomp.near';
+        this.stompWarnText = '';
         this.stompWarnTimer = 0.4;
       } else if (this.distance <= 2) {
-        this.stompWarnText = 'Sắp chạm bừa...';
+        this.stompWarnKey = 'chase.stomp.soon';
+        this.stompWarnText = '';
         this.stompWarnTimer = 0.4;
       }
     }
@@ -584,38 +601,40 @@ export class ChaseRound {
       : this.role === 'chaser' && this.distance <= 2
         ? '#FFB800'
         : '#fff';
-    ctx.font = 'bold 14px sans-serif';
+    ctx.font = canvasFont('bold', 14);
     ctx.fillStyle = distColor;
     ctx.textAlign = 'center';
-    ctx.fillText(`Khoảng cách bừa: ${Math.max(0, this.distance).toFixed(1)}m`, w / 2, 30);
-    ctx.font = '14px sans-serif';
+    ctx.fillText(t('chase.distance', { m: Math.max(0, this.distance).toFixed(1) }), w / 2, 30);
+    ctx.font = canvasFont('normal', 14);
     ctx.fillStyle = '#fff';
-    ctx.fillText(`${this.role === 'chaser' ? 'ĐUỔI — Thu sát bừa đối thủ' : 'CHẠY — Giữ khoảng cách!'}`, w / 2, 52);
+    ctx.fillText(this.role === 'chaser' ? t('chase.roleChaser') : t('chase.roleEvader'), w / 2, 52);
 
     if (this.actBannerTimer > 0 && this.actBanner) {
-      ctx.font = 'bold 20px sans-serif';
+      const bannerText = this.actBannerKey ? t(this.actBannerKey) : this.actBanner;
+      ctx.font = canvasFont('bold', 20);
       ctx.fillStyle = '#E63946';
       ctx.strokeStyle = 'rgba(0,0,0,0.65)';
       ctx.lineWidth = 3;
-      ctx.strokeText(this.actBanner, w / 2, 74);
-      ctx.fillText(this.actBanner, w / 2, 74);
+      ctx.strokeText(bannerText, w / 2, 74);
+      ctx.fillText(bannerText, w / 2, 74);
     }
 
     if (this.rageMode) {
       ctx.fillStyle = `rgba(230, 57, 70, ${0.12 + Math.sin(performance.now() / 120) * 0.06})`;
       ctx.fillRect(0, 0, w, h);
-      ctx.font = 'bold 16px sans-serif';
+      ctx.font = canvasFont('bold', 16);
       ctx.fillStyle = '#FF4444';
-      ctx.fillText(`HĂNG MÁU ${Math.ceil(this.rageTimer)}s`, w / 2, 96);
+      ctx.fillText(t('chase.rageTimer', { n: Math.ceil(this.rageTimer) }), w / 2, 96);
     }
 
-    if (this.stompWarnTimer > 0 && this.stompWarnText) {
-      ctx.font = 'bold 22px sans-serif';
+    if (this.stompWarnTimer > 0 && this.stompWarnKey) {
+      const stompText = t(this.stompWarnKey);
+      ctx.font = canvasFont('bold', 22);
       ctx.fillStyle = this.distance <= 0.3 ? '#FFD700' : '#FFB800';
       ctx.strokeStyle = 'rgba(0,0,0,0.6)';
       ctx.lineWidth = 3;
-      ctx.strokeText(this.stompWarnText, w / 2, trackY - 55);
-      ctx.fillText(this.stompWarnText, w / 2, trackY - 55);
+      ctx.strokeText(stompText, w / 2, trackY - 55);
+      ctx.fillText(stompText, w / 2, trackY - 55);
     }
 
     if (this.stompFlashTimer > 0) {
@@ -626,46 +645,48 @@ export class ChaseRound {
     if (this.slowMo) {
       ctx.fillStyle = 'rgba(255,0,0,0.15)';
       ctx.fillRect(0, 0, w, h);
-      ctx.font = 'bold 20px sans-serif';
+      ctx.font = canvasFont('bold', 20);
       ctx.fillStyle = '#FFD700';
-      ctx.fillText('SLOW-MO', w / 2, 78);
+      ctx.fillText(t('chase.slowMo'), w / 2, 78);
       if (this.finaleMode) {
-        ctx.font = '14px sans-serif';
-        ctx.fillText(`Finale Perfect: ${this.finalePerfects}/${this.chaseCfg.finalePerfectCount}`, w / 2, 98);
+        ctx.font = canvasFont('normal', 14);
+        ctx.fillText(t('chase.finalePerfect', {
+          n: this.finalePerfects,
+          total: this.chaseCfg.finalePerfectCount,
+        }), w / 2, 98);
       }
     }
 
     if (this.mudShieldOverlay > 0) {
       ctx.fillStyle = `rgba(60,40,25,${0.45 * this.mudShieldOverlay})`;
       ctx.fillRect(0, 0, w, h);
-      ctx.font = 'bold 16px sans-serif';
+      ctx.font = canvasFont('bold', 16);
       ctx.fillStyle = 'rgba(255,255,255,0.7)';
-      ctx.fillText('Sóng Bùn đối thủ!', w / 2, h * 0.35);
+      ctx.fillText(t('chase.mudShieldEnemy'), w / 2, h * 0.35);
     }
 
-    // Mud splash warning
     if (this.mudSplashActive && !this.mudSplashDodged) {
       ctx.fillStyle = 'rgba(230,57,70,0.8)';
       ctx.fillRect(w / 2 - 100, h / 2 - 30, 200, 50);
       ctx.fillStyle = '#fff';
-      ctx.font = 'bold 16px sans-serif';
-      ctx.fillText('CHẠM MÀN HÌNH ĐỂ NÉ!', w / 2, h / 2);
+      ctx.font = canvasFont('bold', 16);
+      ctx.fillText(t('chase.dodgeTap'), w / 2, h / 2);
     }
 
     if (this.chaseTutorialHint && this.elapsed < 4) {
       ctx.fillStyle = 'rgba(0,0,0,0.65)';
       ctx.fillRect(20, h * 0.12, w - 40, 76);
-      ctx.font = 'bold 15px sans-serif';
+      ctx.font = canvasFont('bold', 15);
       ctx.fillStyle = '#FFB800';
       ctx.textAlign = 'center';
-      ctx.fillText('Vòng Thả — Chạm khi vạch trắng ở giữa vùng vàng', w / 2, h * 0.12 + 20);
-      ctx.font = '12px sans-serif';
+      ctx.fillText(t('chase.tutorialTitle'), w / 2, h * 0.12 + 20);
+      ctx.font = canvasFont('normal', 12);
       ctx.fillStyle = '#90EE90';
-      ctx.fillText('Xanh = Khá (chậm hơn) · Xám = Trượt (không tiến)', w / 2, h * 0.12 + 40);
+      ctx.fillText(t('chase.tutorialZones'), w / 2, h * 0.12 + 40);
       ctx.fillStyle = '#fff';
       const roleHint = this.role === 'chaser'
-        ? 'Đuổi: thu hẹp khoảng cách bừa để giẫm bừa đối thủ'
-        : 'Chạy: giữ khoảng cách bừa đến vạch đích';
+        ? t('chase.tutorialChaserLong')
+        : t('chase.tutorialEvaderLong');
       ctx.fillText(roleHint, w / 2, h * 0.12 + 58);
     } else if (this.elapsed >= 4) {
       this.chaseTutorialHint = false;
@@ -688,15 +709,15 @@ export class ChaseRound {
     ctx.fillStyle = '#fff';
     ctx.fillRect(cx - 3, barY - 4, 6, 44);
 
-    ctx.font = '14px sans-serif';
+    ctx.font = canvasFont('normal', 14);
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'center';
-    ctx.fillText('Chạm khi vạch trắng ở vàng · xanh = Khá · xám = Trượt', w / 2, barY - 10);
+    ctx.fillText(t('chase.barHint'), w / 2, barY - 10);
 
-    if (this.feedbackTimer > 0) {
-      ctx.font = 'bold 26px sans-serif';
+    if (this.feedbackTimer > 0 && this.feedbackKey) {
+      ctx.font = canvasFont('bold', 26);
       ctx.fillStyle = this.lastHitQuality === 'miss' ? '#888' : this.lastHitQuality === 'perfect' ? '#FFD700' : '#90EE90';
-      ctx.fillText(this.feedbackText, w / 2, barY + 60);
+      ctx.fillText(t(this.feedbackKey, this.feedbackParams), w / 2, barY + 60);
     }
 
     this.particles?.render(ctx, w, h);

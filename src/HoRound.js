@@ -1,6 +1,7 @@
 import { clamp } from './config.js';
 import { drawSky, drawCrowd } from './RoundTheme.js';
 import { drawBuffalo, drawLabel, getTeamScale } from './Sprites.js';
+import { t, canvasFont } from './i18n.js';
 
 export class HoRound {
   constructor({ canvas, match, constants, theme, particles, audio, buffEffects = {}, playerName, opponentName, onEvent }) {
@@ -53,6 +54,7 @@ export class HoRound {
     this.centerY = 0;
 
     this.feedbackText = '';
+    this.feedbackKey = '';
     this.feedbackTimer = 0;
     this.shakeTimer = 0;
 
@@ -232,18 +234,19 @@ export class HoRound {
     if (quality === 'miss') {
       this.totalMisses += 1;
       this.consecutiveMisses += 1;
-      const hints = {
-        released: 'Thả tay — lệch làn!',
-        no_input: 'Phải giữ ngón bám vòng!',
-        off: 'Lệch làn — kéo theo vòng vàng!',
+      const faultKeys = {
+        released: 'ho.missReleased',
+        no_input: 'ho.missNoInput',
+        off: 'ho.missOff',
       };
-      this.feedbackText = this.tutorialMode && this.totalMisses === 1
-        ? (hints[faultKind] ?? 'Lệch làn!')
-        : (hints[faultKind] ?? 'Lệch làn!');
+      this.feedbackKey = this.tutorialMode && this.totalMisses === 1
+        ? 'ho.qualityMissTutorial'
+        : (faultKeys[faultKind] ?? 'ho.qualityMiss');
+      this.feedbackText = '';
       this.feedbackTimer = 0.6;
       this.shakeTimer = 0.3;
       if (this.tutorialMode && this.totalMisses === 1) {
-        this.missTooltipText = 'Giữ ngón · kéo theo vòng vàng · thả tay hoặc đứng yên quá lâu = lệch';
+        this.missTooltipText = '';
         this.missTooltipTimer = 4;
       }
       this.onEvent({ type: 'miss', totalMisses: this.totalMisses });
@@ -251,12 +254,14 @@ export class HoRound {
       this.particles?.burst(this.pointerX || this.centerX, this.pointerY || this.centerY, 6, '#3d2b1f');
       if (this.match.mudLanePenalty && Math.random() < 0.08) {
         this.mudLaneDebuff = true;
-        this.feedbackText = 'Bùn lún!';
+        this.feedbackKey = 'ho.mudPenalty';
+        this.feedbackText = '';
       }
     } else {
       this.consecutiveMisses = 0;
       if (quality === 'perfect') {
-        this.feedbackText = 'Perfect!';
+        this.feedbackKey = 'ho.qualityPerfect';
+        this.feedbackText = '';
         this.feedbackTimer = 0.4;
         this.onEvent({ type: 'perfect' });
         this.audio?.playPerfect();
@@ -267,7 +272,8 @@ export class HoRound {
           if (this.tutorialPerfects >= 2) this.showZones = false;
         }
       } else if (quality === 'good') {
-        this.feedbackText = 'Khá — gần vòng';
+        this.feedbackKey = 'ho.qualityGood';
+        this.feedbackText = '';
         this.feedbackTimer = 0.35;
         this.audio?.playGood();
       }
@@ -295,11 +301,11 @@ export class HoRound {
     ctx.fill();
     ctx.restore();
 
-    ctx.font = '10px sans-serif';
+    ctx.font = canvasFont('normal', 10);
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    ctx.fillText('Perfect', tx, ty - perfectR - 6);
-    ctx.fillText('Khá', tx, ty - goodR - 4);
+    ctx.fillText(t('ho.perfect'), tx, ty - perfectR - 6);
+    ctx.fillText(t('ho.good'), tx, ty - goodR - 4);
   }
 
   _drawGhostFinger(ctx, tx, ty) {
@@ -351,13 +357,13 @@ export class HoRound {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    ctx.font = '12px sans-serif';
+    ctx.font = canvasFont('normal', 12);
     ctx.textAlign = 'left';
     ctx.fillStyle = color;
     const labels = {
-      perfect: '✓ Giữ làn tốt',
-      good: '~ Gần vòng',
-      miss: '✗ Lệch làn',
+      perfect: t('ho.livePerfect'),
+      good: t('ho.liveGood'),
+      miss: t('ho.liveMiss'),
     };
     ctx.fillText(labels[quality] ?? '', this.pointerX + 18, this.pointerY - 8);
     ctx.restore();
@@ -444,14 +450,14 @@ export class HoRound {
     } else if (this.elapsed >= this.gracePeriod && this._isFaultState(this._evaluateRawQuality())) {
       const hold = this.cfg.missHoldSeconds ?? 0.55;
       const prog = Math.min(1, this.missFaultTimer / hold);
-      ctx.font = '13px sans-serif';
+      ctx.font = canvasFont('normal', 13);
       ctx.textAlign = 'center';
       ctx.fillStyle = prog > 0.6 ? '#E63946' : '#FFB800';
       const warn = !this.hasEngaged
-        ? 'Chạm & giữ ngón bám vòng vàng!'
+        ? t('ho.warnTouchHold')
         : !this.pointerActive
-          ? 'Đang thả tay — sắp lệch làn!'
-          : 'Kéo theo vòng — sắp lệch làn!';
+          ? t('ho.warnReleased')
+          : t('ho.warnDrift');
       ctx.fillText(warn, this.centerX, ty - 50);
       if (this.missFaultTimer > 0.1) {
         ctx.fillStyle = 'rgba(0,0,0,0.35)';
@@ -469,53 +475,52 @@ export class HoRound {
     ctx.fillRect(20, h - 30, (w - 40) * progress, 12);
 
     // Feedback
-    if (this.feedbackTimer > 0) {
-      ctx.font = 'bold 28px sans-serif';
+    if (this.feedbackTimer > 0 && this.feedbackKey) {
+      ctx.font = canvasFont('bold', 28);
       ctx.textAlign = 'center';
       ctx.fillStyle = this.lastQuality === 'miss' ? '#E63946' : '#FFD700';
-      ctx.fillText(this.feedbackText, w / 2, 60);
+      ctx.fillText(t(this.feedbackKey), w / 2, 60);
     }
 
-    // Hint
     if (this.match.boss && this.match.acts) {
-      ctx.font = 'bold 18px sans-serif';
+      ctx.font = canvasFont('bold', 18);
       ctx.textAlign = 'center';
       ctx.fillStyle = '#E63946';
-      ctx.fillText('HỒI 1 — Vòng Hô', w / 2, 34);
+      ctx.fillText(t('chase.bossAct.ho'), w / 2, 34);
     }
 
     if (this.elapsed < this.gracePeriod + 2) {
-      ctx.font = '16px sans-serif';
+      ctx.font = canvasFont('normal', 16);
       ctx.fillStyle = 'rgba(255,255,255,0.9)';
       ctx.textAlign = 'center';
       if (this.tutorialMode) {
-        ctx.fillText('Chấm vàng = nài bò · Bám vòng nhỏ = giữ làn bùn', w / 2, h - 68);
-        ctx.font = '14px sans-serif';
+        ctx.fillText(t('ho.tutorialDot'), w / 2, h - 68);
+        ctx.font = canvasFont('normal', 14);
         ctx.fillStyle = 'rgba(255,255,255,0.75)';
-        ctx.fillText(this.hasEngaged ? 'Kéo theo vòng vàng đang chạy' : 'Chạm màn hình và kéo theo 👆 mẫu', w / 2, h - 48);
+        ctx.fillText(this.hasEngaged ? t('ho.tutorialEngaged') : t('ho.tutorialStart'), w / 2, h - 48);
       } else {
-        ctx.fillText('Giữ ngón · kéo theo vòng vàng (xa vòng ~0.5s = lệch)', w / 2, h - 55);
+        ctx.fillText(t('ho.hintLong'), w / 2, h - 55);
       }
     }
 
-    if (this.missTooltipTimer > 0 && this.missTooltipText) {
+    if (this.missTooltipTimer > 0) {
       const boxW = Math.min(w - 40, 340);
       ctx.fillStyle = 'rgba(0,0,0,0.72)';
       ctx.fillRect(w / 2 - boxW / 2, h * 0.72, boxW, 52);
-      ctx.font = '13px sans-serif';
+      ctx.font = canvasFont('normal', 13);
       ctx.fillStyle = '#fff';
       ctx.textAlign = 'center';
-      ctx.fillText(this.missTooltipText, w / 2, h * 0.72 + 22);
-      ctx.font = '11px sans-serif';
+      ctx.fillText(t('ho.missTooltip'), w / 2, h * 0.72 + 22);
+      ctx.font = canvasFont('normal', 11);
       ctx.fillStyle = 'rgba(255,184,0,0.9)';
-      ctx.fillText('Lệch làn 3 lần liên tiếp hoặc 5 lần = thua', w / 2, h * 0.72 + 40);
+      ctx.fillText(t('ho.missRule'), w / 2, h * 0.72 + 40);
     }
 
     if (this.tutorialMode && this.showZones && this.elapsed < 6) {
-      ctx.font = '11px sans-serif';
+      ctx.font = canvasFont('normal', 11);
       ctx.textAlign = 'right';
       ctx.fillStyle = 'rgba(255,255,255,0.55)';
-      ctx.fillText('🟡 Perfect  🟢 Khá  🔴 Lệch làn', w - 16, h - 18);
+      ctx.fillText(t('ho.legend'), w - 16, h - 18);
     }
 
     this.particles?.render(ctx, w, h);

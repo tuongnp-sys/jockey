@@ -1,4 +1,5 @@
 import { loadGameData } from './config.js';
+import { loadLocales } from './i18n.js';
 import { Game } from './Game.js';
 import { UI } from './UI.js';
 import { loadSprites } from './SpriteLoader.js';
@@ -18,6 +19,7 @@ async function main() {
   }
 
   await Promise.all([
+    loadLocales(),
     loadSprites().catch((err) => console.warn('Sprites fallback to canvas:', err)),
     registerServiceWorker(),
   ]);

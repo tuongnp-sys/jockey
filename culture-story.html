@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="The cultural story of traditional buffalo racing in Vietnam's Seven Mountains region.">
+  <meta name="theme-color" content="#8b6914">
+  <title>Câu chuyện văn hóa — Đua Bò Bảy Núi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&family=DM+Sans:wght@400;600&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/culture-story.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="culture-story-page">
+  <div class="culture-page">
+    <nav class="culture-nav">
+      <a href="index.html" id="back-link">← Về game</a>
+      <span class="tag" id="culture-tag">Văn hóa Bảy Núi</span>
+      <div class="lang-toggle lang-toggle-culture" role="group" aria-label="Language">
+        <button type="button" class="lang-btn active" data-lang="vi">VN</button>
+        <button type="button" class="lang-btn" data-lang="en">EN</button>
+      </div>
+    </nav>
+
+    <div class="silk-frame">
+      <div class="silk-scroll" id="silk-scroll">
+        <article class="silk-content" id="story-content">
+          <p class="silk-loading" id="loading-text">Đang mở cuốn lụa…</p>
+        </article>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    const STORAGE_KEY = 'jockey_lang';
+    const UI = {
+      vi: {
+        pageTitle: 'Câu chuyện văn hóa — Đua Bò Bảy Núi',
+        back: '← Về game',
+        tag: 'Văn hóa Bảy Núi',
+        loading: 'Đang mở cuốn lụa…',
+        storyPath: './CULTURE_STORY.vi.md',
+        loadError: 'Không tải được nội dung. Hãy mở qua server (<code>npx serve</code>).',
+      },
+      en: {
+        pageTitle: 'Cultural Story — Seven Mountains Bull Racing',
+        back: '← Back to game',
+        tag: 'Seven Mountains culture',
+        loading: 'Unrolling the silk scroll…',
+        storyPath: './CULTURE_STORY.en.md',
+        loadError: 'Could not load content. Open via a local server (<code>npx serve</code>).',
+      },
+    };
+
+    function getLang() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved === 'vi' || saved === 'en') return saved;
+      return (navigator.language || 'vi').toLowerCase().startsWith('vi') ? 'vi' : 'en';
+    }
+
+    function simpleMarkdown(md) {
+      const lines = md.replace(/\r\n/g, '\n').split('\n');
+      let html = '';
+      let inUl = false;
+      let tableRows = [];
+
+      function flushTable() {
+        if (!tableRows.length) return;
+        html += '<table><thead><tr>';
+        tableRows[0].forEach((c) => { html += `<th>${inline(c.trim())}</th>`; });
+        html += '</tr></thead><tbody>';
+        for (let i = 2; i < tableRows.length; i++) {
+          html += '<tr>';
+          tableRows[i].forEach((c) => { html += `<td>${inline(c.trim())}</td>`; });
+          html += '</tr>';
+        }
+        html += '</tbody></table>';
+        tableRows = [];
+      }
+
+      function closeUl() {
+        if (inUl) { html += '</ul>'; inUl = false; }
+      }
+
+      function inline(s) {
+        return s
+          .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+          .replace(/\*(.+?)\*/g, '<em>$1</em>')
+          .replace(/`(.+?)`/g, '<code>$1</code>');
+      }
+
+      for (const line of lines) {
+        if (line.startsWith('|')) {
+          closeUl();
+          tableRows.push(line.split('|').filter((_, i, a) => i > 0 && i < a.length - 1));
+          continue;
+        }
+        if (tableRows.length) flushTable();
+
+        if (line.trim() === '---') {
+          closeUl();
+          html += '<hr>';
+          continue;
+        }
+        if (line.startsWith('### ')) {
+          closeUl();
+          html += `<h3>${inline(line.slice(4))}</h3>`;
+          continue;
+        }
+        if (line.startsWith('## ')) {
+          closeUl();
+          html += `<h2>${inline(line.slice(3))}</h2>`;
+          continue;
+        }
+        if (line.startsWith('# ')) {
+          closeUl();
+          html += `<h1>${inline(line.slice(2))}</h1>`;
+          continue;
+        }
+        if (line.startsWith('- ')) {
+          if (!inUl) { html += '<ul>'; inUl = true; }
+          html += `<li>${inline(line.slice(2))}</li>`;
+          continue;
+        }
+        if (!line.trim()) {
+          closeUl();
+          continue;
+        }
+        closeUl();
+        html += `<p>${inline(line)}</p>`;
+      }
+      closeUl();
+      flushTable();
+      return html;
+    }
+
+    async function loadStory(lang) {
+      const L = UI[lang];
+      document.documentElement.lang = lang;
+      document.title = L.pageTitle;
+      document.getElementById('back-link').textContent = L.back;
+      document.getElementById('culture-tag').textContent = L.tag;
+      document.body.classList.toggle('culture-en', lang === 'en');
+
+      const el = document.getElementById('story-content');
+      el.innerHTML = `<p class="silk-loading">${L.loading}</p>`;
+
+      try {
+        const r = await fetch(L.storyPath);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const md = await r.text();
+        el.innerHTML = simpleMarkdown(md);
+      } catch {
+        el.innerHTML = `<p class="silk-error">${L.loadError} <a href="index.html">${L.back}</a></p>`;
+      }
+    }
+
+    function setLang(lang) {
+      localStorage.setItem(STORAGE_KEY, lang);
+      document.querySelectorAll('.lang-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.lang === lang);
+      });
+      loadStory(lang);
+    }
+
+    document.querySelectorAll('.lang-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.lang === 'vi' || btn.dataset.lang === 'en') setLang(btn.dataset.lang);
+      });
+    });
+
+    setLang(getLang());
+  </script>
+</body>
+</html>

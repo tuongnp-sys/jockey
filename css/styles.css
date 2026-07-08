@@ -13,10 +13,57 @@ body {
   height: 100%;
   overflow: hidden;
   background: #1a120c;
-  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-family: 'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif;
   color: #fff;
   touch-action: none;
   user-select: none;
+}
+
+html[lang="en"] body {
+  font-family: 'DM Sans', 'Segoe UI', system-ui, sans-serif;
+}
+
+.lang-toggle {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.lang-toggle-corner {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 20;
+}
+
+.lang-toggle-hud {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 25;
+  transform: scale(0.9);
+  transform-origin: top right;
+  pointer-events: auto;
+}
+
+.lang-btn {
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.lang-btn.active {
+  background: linear-gradient(90deg, #ffb800, #ff9500);
+  color: #1a1210;
 }
 
 #game-container {
@@ -157,6 +204,7 @@ body {
 }
 
 .screen {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -213,6 +261,15 @@ body {
   margin-bottom: 8px;
 }
 
+.screen-menu a.btn-culture {
+  display: inline-block;
+  text-align: center;
+  text-decoration: none;
+  width: 100%;
+  max-width: 280px;
+  margin-top: 4px;
+}
+
 .btn-small {
   padding: 8px 16px;
   font-size: 0.85rem;
@@ -266,6 +323,28 @@ body {
   background: rgba(0, 0, 0, 0.3);
   color: #fff;
   font-size: 0.9rem;
+}
+
+.name-saved-hint {
+  margin-top: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #5ec9a8;
+}
+
+.name-saved-hint.name-saved-pop {
+  animation: nameSavedPop 0.35s ease;
+}
+
+@keyframes nameSavedPop {
+  0% { opacity: 0; transform: translateY(4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.btn-save-ok {
+  background: #2a9d8f !important;
+  color: #fff !important;
+  border-color: #2a9d8f !important;
 }
 
 .btn-shop {
@@ -628,7 +707,7 @@ body {
 
 .lb-list li.empty {
   justify-content: center;
-  color: #888;
+  color: #5ec9a8;
 }
 
 .lb-rank {

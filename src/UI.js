@@ -6,17 +6,20 @@ import {
   isIOSSafari,
 } from './pwa.js';
 import { APP_VERSION } from './version.js';
+import {
+  t,
+  langToggleHtml,
+  bindLangToggle,
+  localizedRound,
+  localizedMatch,
+  localizedSkill,
+  localizedBuff,
+  matchGoalHint,
+  defaultPlayerName,
+} from './i18n.js';
 
-/** Mô tả ngắn mục tiêu trận — hiển thị trên campaign & pre-race */
-function describeMatchGoal(match) {
-  if (match.goalHint) return match.goalHint;
-  if (match.role === 'evader') {
-    return 'Chạy trước: giữ khoảng cách bừa > 0.3m đến đích';
-  }
-  if (match.tutorial) {
-    return 'Học Vòng Hô + Vòng Thả · Đuổi sát giẫm bừa đối thủ';
-  }
-  return 'Đuổi: Vòng Hô giữ làn → châm bò đúng nhịp → giẫm bừa';
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 export class UI {
@@ -29,6 +32,12 @@ export class UI {
     this.root.appendChild(this.overlay);
     this._installGuideOpen = false;
     this._lastInstallResult = null;
+    this._currentScreen = 'splash';
+    this._expandedRounds = new Set();
+  }
+
+  getCurrentScreen() {
+    return this._currentScreen;
   }
 
   on(event, fn) {
@@ -39,41 +48,96 @@ export class UI {
     this.handlers[event]?.(payload);
   }
 
+  _bindLang() {
+    bindLangToggle(this.overlay);
+  }
+
   showSplash() {
+    this._currentScreen = 'splash';
     this.overlay.innerHTML = `
       <div class="screen screen-splash">
+        ${langToggleHtml('lang-toggle-corner')}
         <span class="beta-badge">BETA ${APP_VERSION}</span>
-        <img class="splash-photo" src="assets/sprites/splash_banner.png" alt="Đua bò Bảy Núi">
-        <p class="splash-tag">Vùng Bảy Núi</p>
+        <img class="splash-photo" src="assets/sprites/splash_banner.png" alt="${esc(t('app.title'))}">
+        <p class="splash-tag">${t('app.region')}</p>
       </div>
     `;
+    this._bindLang();
   }
 
   showMenu(soundOn = true, progress = {}) {
     this._installGuideOpen = false;
-    const name = progress.playerName || 'Nài Bò';
+    this._currentScreen = 'menu';
+    const name = progress.playerName || defaultPlayerName();
     const morale = progress.metaMorale ?? 0;
     const installed = isStandalonePwa();
     const offlineBtn = installed
-      ? `<p class="pwa-installed-hint">✅ Đã cài app — mở từ icon <strong>Đua Bò</strong> để chơi offline</p>`
-      : `<button class="btn btn-secondary btn-install" data-action="openInstallGuide">📲 Chơi offline (cài app)</button>`;
+      ? `<p class="pwa-installed-hint">${t('menu.offlineInstalled')}</p>`
+      : `<button class="btn btn-secondary btn-install" data-action="openInstallGuide">${t('menu.offlineInstall')}</button>`;
     this.overlay.innerHTML = `
       <div class="screen screen-menu">
+        ${langToggleHtml('lang-toggle-corner')}
         <span class="beta-badge">BETA ${APP_VERSION}</span>
-        <h1 class="title">ĐUA BÒ BẢY NÚI</h1>
-        <p class="subtitle">Xin chào, <strong>${name}</strong></p>
-        <p class="meta-badge">🔥 Nhuệ Khí: ${morale}</p>
-        <button class="btn btn-primary" data-action="start">BẮT ĐẦU</button>
-        <button class="btn btn-secondary" data-action="leaderboard">🏆 BẢNG XẾP HẠNG</button>
+        <h1 class="title">${t('app.title')}</h1>
+        <p class="subtitle">${t('menu.greeting', { name: `<strong>${esc(name)}</strong>` })}</p>
+        <p class="meta-badge">🔥 ${t('menu.morale')}: ${morale}</p>
+        <button class="btn btn-primary" data-action="start">${t('menu.start')}</button>
+        <button class="btn btn-secondary" data-action="leaderboard">${t('menu.leaderboard')}</button>
         ${offlineBtn}
         <div class="name-row">
-          <input type="text" id="player-name" maxlength="16" placeholder="Tên nài bò" value="${name}">
-          <button class="btn btn-small" data-action="saveName">Lưu</button>
+          <input type="text" id="player-name" maxlength="16" placeholder="${esc(t('menu.namePlaceholder'))}" value="${esc(name)}">
+          <button class="btn btn-small" data-action="saveName" id="btn-save-name">${t('menu.save')}</button>
         </div>
-        <button class="btn btn-ghost" data-action="toggleSound">${soundOn ? '🔊' : '🔇'} Âm thanh</button>
-        <p class="pwa-hint">Mở online 1 lần → cài app → chơi không cần mạng</p>
+        <p class="name-saved-hint" id="name-saved-hint" hidden>${t('menu.saved')}</p>
+        <button class="btn btn-ghost" data-action="toggleSound">${soundOn ? t('menu.soundOn') : t('menu.soundOff')}</button>
+        <a class="btn btn-ghost btn-culture" href="culture-story.html">${t('menu.culture')}</a>
+        <p class="pwa-hint">${t('menu.pwaHint')}</p>
       </div>
     `;
+    this._wireMenu();
+    this._bindLang();
+  }
+
+  /** Cập nhật chào + phản hồi Lưu tên — không re-render cả menu */
+  flashNameSaved(name) {
+    const displayName = name || defaultPlayerName();
+    const subtitle = this.overlay.querySelector('.subtitle');
+    if (subtitle) {
+      subtitle.innerHTML = t('menu.greeting', { name: `<strong>${esc(displayName)}</strong>` });
+    }
+    const input = this.overlay.querySelector('#player-name');
+    if (input) input.value = displayName;
+
+    const hint = this.overlay.querySelector('#name-saved-hint');
+    const btn = this.overlay.querySelector('#btn-save-name');
+    if (hint) {
+      hint.textContent = t('menu.saved');
+      hint.hidden = false;
+      hint.classList.remove('name-saved-pop');
+      void hint.offsetWidth;
+      hint.classList.add('name-saved-pop');
+    }
+    if (btn) {
+      btn.textContent = t('menu.savedBtn');
+      btn.classList.add('btn-save-ok');
+      btn.disabled = true;
+    }
+
+    clearTimeout(this._nameSavedTimer);
+    this._nameSavedTimer = setTimeout(() => {
+      if (hint) {
+        hint.hidden = true;
+        hint.classList.remove('name-saved-pop');
+      }
+      if (btn) {
+        btn.textContent = t('menu.save');
+        btn.classList.remove('btn-save-ok');
+        btn.disabled = false;
+      }
+    }, 2200);
+  }
+
+  _wireMenu() {
     this.overlay.querySelector('[data-action="start"]')?.addEventListener('click', () => this._emit('start'));
     this.overlay.querySelector('[data-action="leaderboard"]')?.addEventListener('click', () => this._emit('leaderboard'));
     this.overlay.querySelector('[data-action="toggleSound"]')?.addEventListener('click', () => this._emit('toggleSound'));
@@ -84,7 +148,6 @@ export class UI {
     });
   }
 
-  /** Gọi khi trình duyệt sẵn sàng hiện hộp thoại cài (Android/PC Chrome) */
   onPwaInstallable() {
     if (this._installGuideOpen) this.showInstallGuide(this._lastInstallResult);
   }
@@ -99,6 +162,7 @@ export class UI {
   showInstallGuide(installResult = null) {
     if (installResult) this._lastInstallResult = installResult;
     this._installGuideOpen = true;
+    this._currentScreen = 'install';
 
     const platform = detectInstallPlatform();
     const standalone = isStandalonePwa();
@@ -107,102 +171,108 @@ export class UI {
 
     let statusBanner = '';
     if (standalone) {
-      statusBanner = '<p class="install-status install-ok">✅ Đã cài app. Mở từ icon <strong>Đua Bò</strong> trên màn hình — chơi offline được.</p>';
+      statusBanner = `<p class="install-status install-ok">${t('install.statusInstalled')}</p>`;
     } else if (this._lastInstallResult?.status === 'accepted') {
-      statusBanner = '<p class="install-status install-ok">✅ Cài thành công! Thoát trình duyệt và mở icon <strong>Đua Bò</strong>.</p>';
+      statusBanner = `<p class="install-status install-ok">${t('install.statusAccepted')}</p>`;
     } else if (this._lastInstallResult?.status === 'dismissed') {
-      statusBanner = '<p class="install-status install-warn">Đã huỷ cài. Làm theo bước bên dưới hoặc dùng menu trình duyệt.</p>';
+      statusBanner = `<p class="install-status install-warn">${t('install.statusDismissed')}</p>`;
     } else if (!secure) {
-      statusBanner = '<p class="install-status install-warn">⚠️ Cần mở link <strong>HTTPS</strong> (ví dụ Vercel). Địa chỉ <code>http://IP-máy</code> thường không cài được.</p>';
+      statusBanner = `<p class="install-status install-warn">${t('install.statusInsecure')}</p>`;
     }
 
     const steps = this._installStepsHtml(platform, canNative);
     const nativeBtn = !standalone && canNative
-      ? '<button class="btn btn-primary" data-action="tryNativeInstall">Cài ngay (1 chạm)</button>'
+      ? `<button class="btn btn-primary" data-action="tryNativeInstall">${t('install.tryNative')}</button>`
       : '';
 
     this.overlay.innerHTML = `
       <div class="screen screen-install-guide">
-        <button class="btn btn-ghost btn-back" data-action="closeInstallGuide">← Quay menu</button>
-        <h2>📲 Chơi offline</h2>
-        <p class="install-lead">Mở game <strong>có mạng 1 lần</strong> → cài app → sau đó chơi không cần WiFi/4G.</p>
+        ${langToggleHtml('lang-toggle-corner')}
+        <button class="btn btn-ghost btn-back" data-action="closeInstallGuide">${t('install.back')}</button>
+        <h2>${t('install.title')}</h2>
+        <p class="install-lead">${t('install.lead')}</p>
         ${statusBanner}
         <div class="install-steps">${steps}</div>
         ${nativeBtn}
-        <p class="install-foot">Sau khi cài: tắt mạng thử mở lại từ icon app.</p>
+        <p class="install-foot">${t('install.foot')}</p>
       </div>
     `;
     this.overlay.querySelector('[data-action="closeInstallGuide"]')?.addEventListener('click', () => this._emit('closeInstallGuide'));
     this.overlay.querySelector('[data-action="tryNativeInstall"]')?.addEventListener('click', () => this._emit('tryNativeInstall'));
+    this._bindLang();
   }
 
   /** @param {import('./pwa.js').InstallPlatform} platform */
   _installStepsHtml(platform, canNative) {
     if (platform === 'ios') {
       const browserNote = isIOSSafari()
-        ? '<p class="install-tip">✓ Bạn đang dùng Safari — đúng rồi.</p>'
-        : '<p class="install-tip install-warn-inline">⚠️ Mở link này bằng <strong>Safari</strong> (copy URL → Safari), không dùng Chrome/Facebook.</p>';
+        ? `<p class="install-tip">${t('install.iosSafariOk')}</p>`
+        : `<p class="install-tip install-warn-inline">${t('install.iosUseSafari')}</p>`;
       return `
         ${browserNote}
         <ol class="install-ol">
-          <li>Chạm nút <strong>Chia sẻ</strong> <span class="install-icon-hint">□↑</span> dưới cùng màn hình</li>
-          <li>Chọn <strong>Thêm vào Màn hình chính</strong></li>
-          <li>Chạm <strong>Thêm</strong> → icon <strong>Đua Bò</strong> xuất hiện</li>
+          <li>${t('install.iosStep1')}</li>
+          <li>${t('install.iosStep2')}</li>
+          <li>${t('install.iosStep3')}</li>
         </ol>
       `;
     }
     if (platform === 'android') {
       const extra = canNative
-        ? '<p class="install-tip">Hoặc bấm <strong>Cài ngay</strong> phía trên.</p>'
-        : `<p class="install-tip">Chrome: <strong>⋮</strong> menu → <strong>Cài ứng dụng</strong> hoặc <strong>Thêm vào Màn hình chính</strong>.</p>`;
+        ? `<p class="install-tip">${t('install.androidOrNative')}</p>`
+        : `<p class="install-tip">${t('install.androidChromeMenu')}</p>`;
       return `
         <ol class="install-ol">
-          <li>Dùng <strong>Chrome</strong>, mở link game <strong>HTTPS</strong></li>
-          <li>${canNative ? 'Bấm <strong>Cài ngay</strong> hoặc menu ⋮ → Cài ứng dụng' : 'Menu ⋮ → <strong>Cài ứng dụng</strong>'}</li>
-          <li>Mở từ icon <strong>Đua Bò</strong> trên màn hình</li>
+          <li>${t('install.androidStep1')}</li>
+          <li>${canNative ? t('install.androidStep2Native') : t('install.androidStep2Manual')}</li>
+          <li>${t('install.androidStep3')}</li>
         </ol>
         ${extra}
       `;
     }
     return `
       <ol class="install-ol">
-        <li>Dùng <strong>Chrome</strong> hoặc <strong>Edge</strong></li>
-        <li>${canNative ? 'Bấm <strong>Cài ngay</strong> hoặc icon <strong>⊕</strong> trên thanh địa chỉ' : 'Thanh địa chỉ: icon <strong>⊕ Cài đặt</strong> hoặc menu ⋮ → <strong>Cài ứng dụng</strong>'}</li>
-        <li>Mở app <strong>Đua Bò</strong> từ menu Start / desktop</li>
+        <li>${t('install.desktopStep1')}</li>
+        <li>${canNative ? t('install.desktopStep2Native') : t('install.desktopStep2Manual')}</li>
+        <li>${t('install.desktopStep3')}</li>
       </ol>
-      ${canNative ? '<p class="install-tip">Nút <strong>Cài ngay</strong> phía trên là cách nhanh nhất.</p>' : ''}
+      ${canNative ? `<p class="install-tip">${t('install.desktopNativeTip')}</p>` : ''}
     `;
   }
 
   showTutorial() {
+    this._currentScreen = 'tutorial';
     this.overlay.innerHTML = `
       <div class="screen screen-tutorial">
-        <h2>Hướng dẫn nhanh</h2>
+        ${langToggleHtml('lang-toggle-corner')}
+        <h2>${t('tutorial.title')}</h2>
         <div class="tutorial-steps">
-          <p><strong>1. Vòng Hô — Giữ làn</strong><br>
-          <em>Chấm vàng = nài bò</em> — <strong>giữ ngón, kéo bám vòng vàng nhỏ</strong> đang chạy quanh sân. Lệch xa vòng ~0.5 giây, thả tay, hoặc không chạm = phạt.</p>
-          <p class="tutorial-callout">🔴 <strong>Lệch làn</strong> (tính 1 lần, không spam) · 3 liên tiếp hoặc 5 tổng = thua · ⭐ cao cần bám Perfect lâu</p>
-          <p><strong>2. Vòng Thả</strong> — Chạm màn hình khi <strong>vạch trắng</strong> ở giữa <strong>vùng vàng</strong> (Xà-lót). Vùng <strong>xanh</strong> = Khá (chậm hơn), <strong>xám</strong> = Trượt.</p>
-          <p><strong>3. Chiến thuật</strong> — Đuổi: giẫm bừa đối thủ. Chạy: giữ khoảng cách đến đích.</p>
-          <p><strong>4. Nhuệ Khí</strong> — Thắng trận nhận 🔥 để mua bùa ở Cửa hàng.</p>
+          <p><strong>${t('tutorial.hoTitle')}</strong><br>${t('tutorial.hoBody')}</p>
+          <p class="tutorial-callout">${t('tutorial.hoCallout')}</p>
+          <p><strong>${t('tutorial.chaseTitle')}</strong> — ${t('tutorial.chaseBody')}</p>
+          <p><strong>${t('tutorial.tacticsTitle')}</strong> — ${t('tutorial.tacticsBody')}</p>
+          <p><strong>${t('tutorial.moraleTitle')}</strong> — ${t('tutorial.moraleBody')}</p>
         </div>
-        <p class="tutorial-foot">Trận đầu có <strong>demo tương tác</strong> — làm theo 👆 mẫu trên màn hình.</p>
-        <button class="btn btn-primary" data-action="closeTutorial">BẮT ĐẦU TRẬN LÀM QUEN</button>
+        <p class="tutorial-foot">${t('tutorial.foot')}</p>
+        <button class="btn btn-primary" data-action="closeTutorial">${t('tutorial.start')}</button>
       </div>
     `;
     this.overlay.querySelector('[data-action="closeTutorial"]')?.addEventListener('click', () => this._emit('closeTutorial'));
+    this._bindLang();
   }
 
   showShop(buffsDef, metaShop, errCode) {
-    const errMap = { not_enough: 'Không đủ Nhuệ Khí!', max_tokens: 'Đã đủ bùa thử lại!' };
+    this._currentScreen = 'shop';
+    const errMap = { not_enough: t('shop.errNotEnough'), max_tokens: t('shop.errMaxTokens') };
     const items = Object.values(buffsDef).map((b) => {
+      const loc = localizedBuff(b.id, buffsDef);
       const owned = b.effect?.retryToken
         ? `🍀 ${metaShop.progress.retryTokens ?? 0}`
         : `x${metaShop.count(b.id)}`;
       return `
         <div class="shop-item">
-          <div><span class="shop-icon">${b.icon}</span> <strong>${b.name}</strong><br>
-          <small>${b.description}</small></div>
+          <div><span class="shop-icon">${loc.icon}</span> <strong>${esc(loc.name)}</strong><br>
+          <small>${esc(loc.description)}</small></div>
           <div class="shop-right">
             <span class="owned">${owned}</span>
             <button class="btn btn-small btn-buy" data-buff="${b.id}">${b.cost} 🔥</button>
@@ -212,8 +282,9 @@ export class UI {
 
     this.overlay.innerHTML = `
       <div class="screen screen-shop">
-        <button class="btn btn-ghost btn-back" data-action="backCampaign">← Quay lại</button>
-        <h2>🛖 Cửa Hàng Nhuệ Khí</h2>
+        ${langToggleHtml('lang-toggle-corner')}
+        <button class="btn btn-ghost btn-back" data-action="backCampaign">${t('shop.back')}</button>
+        <h2>${t('shop.title')}</h2>
         <p class="meta-badge">🔥 ${metaShop.getMorale()}</p>
         ${errCode ? `<p class="shop-err">${errMap[errCode] ?? errCode}</p>` : ''}
         <div class="shop-list">${items}</div>
@@ -223,41 +294,43 @@ export class UI {
     this.overlay.querySelectorAll('.btn-buy').forEach((btn) => {
       btn.addEventListener('click', () => this._emit('buyBuff', btn.dataset.buff));
     });
+    this._bindLang();
   }
 
   showLoadout(round, match, buffsDef, metaShop) {
+    this._currentScreen = 'loadout';
+    const lr = localizedRound(round);
+    const lm = localizedMatch(match);
     const consumables = Object.values(buffsDef).filter((b) => !b.effect?.retryToken);
     const options = consumables.map((b) => {
+      const loc = localizedBuff(b.id, buffsDef);
       const n = metaShop.count(b.id);
       if (n <= 0) return '';
       const eq = metaShop.progress.equippedBuff === b.id ? 'checked' : '';
       return `<label class="loadout-opt"><input type="radio" name="buff" value="${b.id}" ${eq}>
-        ${b.icon} ${b.name} (x${n})</label>`;
+        ${loc.icon} ${esc(loc.name)} (x${n})</label>`;
     }).filter(Boolean).join('');
 
-    const goalLine = describeMatchGoal(match);
-    const roleLine = match.role === 'chaser'
-      ? '🏃 Thế đuổi — giẫm bừa đối thủ để thắng'
-      : '🛡️ Thế chạy — giữ khoảng cách đến đích';
-    const tutorialNote = match.tutorial
-      ? '<p class="tutorial-prerace">🎓 Trận tập: demo Vòng Hô + hướng dẫn Vòng Thả 4 giây đầu</p>'
-      : '';
+    const goalLine = matchGoalHint(lm);
+    const roleLine = match.role === 'chaser' ? t('loadout.roleChaser') : t('loadout.roleEvader');
+    const tutorialNote = match.tutorial ? `<p class="tutorial-prerace">${t('loadout.tutorialNote')}</p>` : '';
 
     this.overlay.innerHTML = `
       <div class="screen screen-loadout">
-        <h2>${match.name}</h2>
-        <p class="round-label">${round.name}</p>
+        ${langToggleHtml('lang-toggle-corner')}
+        <h2>${esc(lm.name)}</h2>
+        <p class="round-label">${esc(lr.name)}</p>
         ${tutorialNote}
-        <p class="match-goal">${goalLine}</p>
-        <p class="match-phases">① Vòng Hô (giữ làn) → ② Vòng Thả (vạch trắng ở vàng)</p>
+        <p class="match-goal">${esc(goalLine)}</p>
+        <p class="match-phases">${t('loadout.phases')}</p>
         <p class="loadout-role">${roleLine}</p>
-        <p>Chọn bùa mang theo (tùy chọn):</p>
+        <p>${t('loadout.buffPrompt')}</p>
         <div class="loadout-list">
-          <label class="loadout-opt"><input type="radio" name="buff" value="" ${!metaShop.progress.equippedBuff ? 'checked' : ''}> Không dùng bùa</label>
-          ${options || '<p class="empty-hint">Mua bùa tại Cửa hàng 🔥</p>'}
+          <label class="loadout-opt"><input type="radio" name="buff" value="" ${!metaShop.progress.equippedBuff ? 'checked' : ''}> ${t('loadout.noBuff')}</label>
+          ${options || `<p class="empty-hint">${t('loadout.emptyBuff')}</p>`}
         </div>
-        <button class="btn btn-primary" data-action="confirm">VÀO TRẬN</button>
-        <button class="btn btn-secondary" data-action="cancel">Quay lại</button>
+        <button class="btn btn-primary" data-action="confirm">${t('loadout.confirm')}</button>
+        <button class="btn btn-secondary" data-action="cancel">${t('loadout.cancel')}</button>
       </div>
     `;
     this.overlay.querySelector('[data-action="confirm"]')?.addEventListener('click', () => {
@@ -265,6 +338,7 @@ export class UI {
       this._emit('confirmLoadout', sel?.value || null);
     });
     this.overlay.querySelector('[data-action="cancel"]')?.addEventListener('click', () => this._emit('cancelLoadout'));
+    this._bindLang();
   }
 
   /**
@@ -272,25 +346,28 @@ export class UI {
    * @param {Array} weekly
    */
   showLeaderboard(allTime, weekly) {
+    this._currentScreen = 'leaderboard';
     const renderRows = (entries) => entries.length
-      ? entries.map((e, i) => `<li><span>#${i + 1} ${e.name}</span><span>⭐${e.stars} · ${Math.round(e.perfectRate * 100)}%</span></li>`).join('')
-      : '<li class="empty">Chưa có dữ liệu</li>';
+      ? entries.map((e, i) => `<li><span>#${i + 1} ${esc(e.name)}</span><span>⭐${e.stars} · ${Math.round(e.perfectRate * 100)}%</span></li>`).join('')
+      : `<li class="empty">${t('leaderboard.empty')}</li>`;
 
     this.overlay.innerHTML = `
       <div class="screen screen-leaderboard">
-        <button class="btn btn-ghost btn-back" data-action="backMenu">← Menu</button>
-        <h2>🏆 Bảng Xếp Hạng</h2>
+        ${langToggleHtml('lang-toggle-corner')}
+        <button class="btn btn-ghost btn-back" data-action="backMenu">${t('leaderboard.back')}</button>
+        <h2>${t('leaderboard.title')}</h2>
         <div class="lb-section">
-          <h3>Tuần này</h3>
+          <h3>${t('leaderboard.weekly')}</h3>
           <ul class="lb-list">${renderRows(weekly)}</ul>
         </div>
         <div class="lb-section">
-          <h3>Mọi thời đại</h3>
+          <h3>${t('leaderboard.allTime')}</h3>
           <ul class="lb-list">${renderRows(allTime)}</ul>
         </div>
       </div>
     `;
     this.overlay.querySelector('[data-action="backMenu"]')?.addEventListener('click', () => this._emit('backMenu'));
+    this._bindLang();
   }
 
   /**
@@ -298,38 +375,43 @@ export class UI {
    * @param {object} progress
    */
   showCampaign(rounds, progress) {
+    this._currentScreen = 'campaign';
     const totalStars = progress.totalStars ?? 0;
     const campaignDone = !!progress.bossDefeated;
     let html = `
       <div class="screen screen-campaign">
-        <button class="btn btn-ghost btn-back" data-action="backMenu">← Menu</button>
-        <h2>Chọn giải đấu</h2>
-        ${campaignDone ? `<p class="campaign-complete-badge">🏁 Đã vô địch Bảy Núi · ⭐ ${totalStars} sao</p>` : ''}
-        <p class="star-total">⭐ ${totalStars} sao · 🔥 ${progress.metaMorale ?? 0} Nhuệ Khí</p>
-        <button class="btn btn-secondary btn-shop" data-action="openShop">🛖 Cửa Hàng Bùa</button>
+        ${langToggleHtml('lang-toggle-corner')}
+        <button class="btn btn-ghost btn-back" data-action="backMenu">${t('campaign.back')}</button>
+        <h2>${t('campaign.title')}</h2>
+        ${campaignDone ? `<p class="campaign-complete-badge">${t('campaign.complete', { stars: totalStars })}</p>` : ''}
+        <p class="star-total">${t('campaign.starsMorale', { stars: totalStars, morale: progress.metaMorale ?? 0 })}</p>
+        <button class="btn btn-secondary btn-shop" data-action="openShop">${t('campaign.openShop')}</button>
         <div class="round-list">
     `;
 
     for (const round of rounds) {
+      const lr = localizedRound(round);
       const locked = totalStars < (round.unlockStarsRequired ?? 0);
       const roundStars = round.matches.reduce((sum, m) => sum + (progress.stars[m.id] ?? 0), 0);
       const maxStars = round.matches.length * 3;
+      const expanded = this._expandedRounds.has(round.id);
 
       html += `
         <div class="round-card ${locked ? 'locked' : ''}" data-round-id="${round.id}">
-          <h3>${round.name}</h3>
-          <p class="round-sub">${round.subtitle}</p>
-          <p class="round-stars">${locked ? '🔒 Cần ' + round.unlockStarsRequired + ' sao' : `⭐ ${roundStars}/${maxStars}`}</p>
-          ${locked ? '' : `<div class="match-list" hidden>` +
+          <h3>${esc(lr.name)}</h3>
+          <p class="round-sub">${esc(lr.subtitle)}</p>
+          <p class="round-stars">${locked ? t('campaign.needStars', { n: round.unlockStarsRequired }) : `⭐ ${roundStars}/${maxStars}`}</p>
+          ${locked ? '' : `<div class="match-list" ${expanded ? '' : 'hidden'}>` +
             round.matches.map((m) => {
+              const lm = localizedMatch(m);
               const stars = progress.stars[m.id] ?? 0;
               const starStr = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
               return `<button class="btn btn-match" data-round-id="${round.id}" data-match-id="${m.id}">
-                <span class="match-btn-title">${m.name} ${starStr}</span>
-                <span class="match-btn-hint">${describeMatchGoal(m)}</span>
+                <span class="match-btn-title">${esc(lm.name)} ${starStr}</span>
+                <span class="match-btn-hint">${esc(matchGoalHint(lm))}</span>
               </button>`;
             }).join('') + `</div>
-            <button class="btn btn-small btn-expand" data-round-id="${round.id}">Chọn trận ▼</button>`}
+            <button class="btn btn-small btn-expand" data-round-id="${round.id}">${expanded ? t('campaign.collapse') : t('campaign.expand')}</button>`}
         </div>
       `;
     }
@@ -344,9 +426,12 @@ export class UI {
       btn.addEventListener('click', () => {
         const card = btn.closest('.round-card');
         const list = card?.querySelector('.match-list');
-        if (list) {
+        const roundId = btn.dataset.roundId;
+        if (list && roundId) {
           list.hidden = !list.hidden;
-          btn.textContent = list.hidden ? 'Chọn trận ▼' : 'Thu gọn ▲';
+          if (list.hidden) this._expandedRounds.delete(roundId);
+          else this._expandedRounds.add(roundId);
+          btn.textContent = list.hidden ? t('campaign.expand') : t('campaign.collapse');
         }
       });
     });
@@ -360,19 +445,24 @@ export class UI {
         if (round && match) this._emit('selectMatch', { round, match });
       });
     });
+    this._bindLang();
   }
 
-  showPreRace(round, match, skills, buffEffects = {}, playerName = 'Nài Bò', opponentName = 'Đối thủ') {
-    const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  showPreRace(round, match, skills, buffEffects = {}, playerName = '', opponentName = '') {
+    this._currentScreen = 'prerace';
+    const lr = localizedRound(round);
+    const lm = localizedMatch(match);
     this.overlay.innerHTML = `
       <div class="screen screen-prerace">
-        <p class="round-label">${esc(round.name)}</p>
-        <h2>${esc(match.name)}</h2>
+        ${langToggleHtml('lang-toggle-corner')}
+        <p class="round-label">${esc(lr.name)}</p>
+        <h2>${esc(lm.name)}</h2>
         <p class="versus-line"><strong>${esc(playerName)}</strong> vs <strong>${esc(opponentName)}</strong></p>
-        <p class="prerace-ready">Chuẩn bị...</p>
+        <p class="prerace-ready">${t('match.preraceReady')}</p>
         <p class="prerace-countdown" id="prerace-count">3</p>
       </div>
     `;
+    this._bindLang();
   }
 
   updatePreRaceCountdown(seconds) {
@@ -382,50 +472,57 @@ export class UI {
   }
 
   clearOverlay() {
+    this._currentScreen = 'playing';
     this.overlay.innerHTML = '';
   }
 
   showHUD(match, buffEffects) {
+    this._currentScreen = 'hud_ho';
     const buffLabel = buffEffects.graceBonus ? `<span class="buff-tag">🤲 +${buffEffects.graceBonus}s</span>` : '';
     const tutorialHud = match.tutorial
-      ? `<p class="ho-tutorial-hud">🎓 Giữ ngón · kéo theo vòng vàng · xa vòng ~0.5s = 1 lệch</p>`
-      : `<p class="ho-tutorial-hud ho-hint">Giữ ngón bám vòng vàng đang chạy</p>`;
+      ? `<p class="ho-tutorial-hud">${t('ho.tutorialHud')}</p>`
+      : `<p class="ho-tutorial-hud ho-hint">${t('ho.hint')}</p>`;
     this.overlay.innerHTML = `
       <div class="hud hud-ho">
+        ${langToggleHtml('lang-toggle-hud')}
         <div class="hud-top">
-          <span class="phase-badge">${match.tutorial ? '🎓 TẬP VÒNG HÔ' : 'VÒNG HÔ'}</span> ${buffLabel}
+          <span class="phase-badge">${match.tutorial ? t('ho.phaseTutorial') : t('ho.phase')}</span> ${buffLabel}
           ${tutorialHud}
           <div class="bar-group">
-            <label>Nhuệ Khí</label>
+            <label>${t('ho.morale')}</label>
             <div class="bar"><div class="bar-fill morale-fill" id="bar-morale"></div></div>
           </div>
-          <div class="miss-counter">Lệch làn: <span id="miss-count">0</span>/5 <small title="Xa vòng ~0.5s, thả tay, hoặc không giữ ngón">(?)</small></div>
+          <div class="miss-counter">${t('ho.missLabel')}: <span id="miss-count">0</span>/5 <small title="${esc(t('ho.missHelp'))}">(?)</small></div>
         </div>
       </div>
     `;
+    this._bindLang();
   }
 
   showChaseHUD(match, skills) {
-    const skill = match.skill ? skills[match.skill] : null;
+    this._currentScreen = 'hud_chase';
+    const skill = match.skill ? localizedSkill(match.skill, skills) : null;
     this.overlay.innerHTML = `
       <div class="hud hud-chase">
+        ${langToggleHtml('lang-toggle-hud')}
         <div class="hud-top">
-          <span class="phase-badge chase">VÒNG THẢ</span>
-          <p class="chase-timing-hint">Vạch trắng ở vàng = Xà-lót · xanh = Khá · xám = Trượt</p>
+          <span class="phase-badge chase">${t('chase.phase')}</span>
+          <p class="chase-timing-hint">${t('chase.timingHint')}</p>
           <div class="bar-group">
-            <label>Sức Bò</label>
+            <label>${t('chase.stamina')}</label>
             <div class="bar"><div class="bar-fill stamina-fill" id="bar-stamina"></div></div>
           </div>
-          ${match.role === 'chaser' ? '<div class="dist-hud">Bừa cách: <span id="dist-hud">—</span></div>' : ''}
+          ${match.role === 'chaser' ? `<div class="dist-hud">${t('chase.distLabel')}: <span id="dist-hud">—</span></div>` : ''}
         </div>
         <div class="hud-bottom">
-          ${skill && !match.skillGift ? `<button class="btn btn-skill" id="btn-skill">${skill.icon} ${skill.name}</button>` : ''}
-          <button class="btn btn-item" id="btn-palm" hidden>🍶 Hăng Máu</button>
+          ${skill && !match.skillGift ? `<button class="btn btn-skill" id="btn-skill">${skill.icon} ${esc(skill.name)}</button>` : ''}
+          <button class="btn btn-item" id="btn-palm" hidden>${t('chase.palmWine')}</button>
         </div>
       </div>
     `;
     this.overlay.querySelector('#btn-skill')?.addEventListener('click', () => this._emit('skill'));
     this.overlay.querySelector('#btn-palm')?.addEventListener('click', () => this._emit('palmWine'));
+    this._bindLang();
   }
 
   updateHoHUD(stats) {
@@ -447,7 +544,7 @@ export class UI {
     if (palmBtn) {
       palmBtn.hidden = !stats.canUsePalmWine;
       palmBtn.disabled = stats.rageMode;
-      palmBtn.textContent = stats.rageMode ? '🔥 Hăng Máu!' : '🍶 Hăng Máu';
+      palmBtn.textContent = stats.rageMode ? t('chase.palmWineActive') : t('chase.palmWine');
     }
     if (distEl && role === 'chaser') {
       distEl.textContent = `${Math.max(0, distance).toFixed(1)}m`;
@@ -464,8 +561,8 @@ export class UI {
   flashCombo() {
     const badge = document.querySelector('.phase-badge.chase');
     if (badge) {
-      badge.textContent = 'SÉT BÙN!';
-      setTimeout(() => { badge.textContent = 'VÒNG THẢ'; }, 800);
+      badge.textContent = t('chase.combo');
+      setTimeout(() => { badge.textContent = t('chase.phase'); }, 800);
     }
   }
 
@@ -489,7 +586,7 @@ export class UI {
     const badge = document.querySelector('.phase-badge.chase') || document.querySelector('.phase-badge');
     if (!badge || !label) return;
     const prev = badge.textContent;
-    badge.textContent = label.replace(/^HỒI \d — /, '');
+    badge.textContent = label.replace(/^HỒI \d — /, '').replace(/^ACT \d — /, '');
     badge.classList.add('boss-act');
     setTimeout(() => {
       badge.textContent = prev;
@@ -498,27 +595,27 @@ export class UI {
   }
 
   showMatchEnd(result) {
+    this._currentScreen = 'match_end';
     const { won, failReason, match } = result;
     const reasonMap = {
-      pham_luat: 'Phạm luật — lệch làn quá nhiều!',
-      khong_giam_bua: 'Không giẫm được bừa đối thủ!',
-      bi_giam_bua: 'Bị giẫm bừa — thua!',
+      pham_luat: t('match.fail.pham_luat'),
+      khong_giam_bua: t('match.fail.khong_giam_bua'),
+      bi_giam_bua: t('match.fail.bi_giam_bua'),
     };
-    const winMsg = match.role === 'chaser'
-      ? 'Giẫm bừa đối thủ — thắng!'
-      : 'Về đích an toàn — thắng!';
-    const sub = won ? winMsg : (reasonMap[failReason] ?? 'Thử lại nhé!');
-    const title = won && match.boss ? 'VÔ ĐỊCH!' : (won ? 'CHIẾN THẮNG!' : 'THUA RỒI...');
+    const winMsg = match.role === 'chaser' ? t('match.winChaser') : t('match.winEvader');
+    const sub = won ? winMsg : (reasonMap[failReason] ?? t('match.retryHint'));
+    const title = won && match.boss ? t('match.titleChampion') : (won ? t('match.titleWin') : t('match.titleLose'));
     const emoji = won && match.boss ? '👑' : (won ? '🏆' : '💔');
 
     this.overlay.innerHTML = `
       <div class="screen screen-match-end ${won ? 'win' : 'lose'} ${match.boss && won ? 'boss-win' : ''}">
+        ${langToggleHtml('lang-toggle-corner')}
         <div class="match-end-banner">
           <p class="match-end-emoji">${emoji}</p>
           <h2 class="match-end-title">${title}</h2>
-          <p class="match-end-sub">${won && match.boss ? 'Vua Bò Kiệt Tác đã gục ngã!' : sub}</p>
+          <p class="match-end-sub">${won && match.boss ? t('match.bossSubWin') : sub}</p>
         </div>
-        <button class="btn btn-primary btn-end-match" data-action="endMatch">Kết thúc trận đấu</button>
+        <button class="btn btn-primary btn-end-match" data-action="endMatch">${t('match.endMatch')}</button>
       </div>
     `;
 
@@ -527,64 +624,72 @@ export class UI {
     this.root.classList.toggle('match-end-lose-glow', !won);
 
     this.overlay.querySelector('[data-action="endMatch"]')?.addEventListener('click', () => this._emit('endMatch'));
+    this._bindLang();
   }
 
   showResult(result) {
+    this._currentScreen = 'result';
     const {
       won, stars, failReason, match, rank, moraleGain, canContinue, retryTokens,
       bossVictory, totalStars,
     } = result;
     const starStr = '⭐'.repeat(stars) + (won ? '☆'.repeat(3 - stars) : '');
+    const lm = localizedMatch(match);
 
     const reasonMap = {
-      pham_luat: 'Phạm luật — lệch làn quá nhiều!',
-      khong_giam_bua: 'Không giẫm được bừa đối thủ!',
-      bi_giam_bua: 'Bị giẫm bừa — thua!',
+      pham_luat: t('match.fail.pham_luat'),
+      khong_giam_bua: t('match.fail.khong_giam_bua'),
+      bi_giam_bua: t('match.fail.bi_giam_bua'),
     };
 
     if (bossVictory) {
       this.overlay.innerHTML = `
         <div class="screen screen-result screen-boss-victory win">
+          ${langToggleHtml('lang-toggle-corner')}
           <p class="boss-victory-emoji">👑</p>
-          <h2 class="boss-victory-title">VUA BẢY NÚI!</h2>
-          <p class="boss-victory-sub">Bạn đã đánh bại Vua Bò Kiệt Tác</p>
+          <h2 class="boss-victory-title">${t('match.bossVictoryTitle')}</h2>
+          <p class="boss-victory-sub">${t('match.bossVictorySub')}</p>
           <p class="stars">${starStr}</p>
-          ${moraleGain ? `<p class="meta-gain">+${moraleGain} 🔥 Nhuệ Khí</p>` : ''}
-          ${rank ? `<p class="lb-rank">🏆 Hạng BXH boss: #${rank}</p>` : ''}
-          <p class="campaign-complete-line">🏁 Hoàn thành campaign · ⭐ ${totalStars ?? 0} sao tổng</p>
-          <p class="boss-victory-foot">Vẫn có thể chơi lại để săn 3 sao từng trận</p>
+          ${moraleGain ? `<p class="meta-gain">${t('match.moraleGain', { n: moraleGain })}</p>` : ''}
+          ${rank ? `<p class="lb-rank">${t('match.bossLbRank', { rank })}</p>` : ''}
+          <p class="campaign-complete-line">${t('match.campaignComplete', { stars: totalStars ?? 0 })}</p>
+          <p class="boss-victory-foot">${t('match.bossFoot')}</p>
           <div class="result-actions">
-            <button class="btn btn-primary" data-action="retry">Chơi lại boss</button>
-            <button class="btn btn-secondary" data-action="share">Chia sẻ</button>
-            <button class="btn btn-secondary" data-action="backCampaign">Về giải đấu</button>
+            <button class="btn btn-primary" data-action="retry">${t('match.retryBoss')}</button>
+            <button class="btn btn-secondary" data-action="share">${t('match.share')}</button>
+            <button class="btn btn-secondary" data-action="backCampaign">${t('match.backCampaign')}</button>
           </div>
         </div>
       `;
       this.root.classList.remove('finale', 'match-end-win-glow', 'match-end-lose-glow');
-      this.overlay.querySelector('[data-action="retry"]')?.addEventListener('click', () => this._emit('retry'));
-      this.overlay.querySelector('[data-action="share"]')?.addEventListener('click', () => this._emit('share'));
-      this.overlay.querySelector('[data-action="backCampaign"]')?.addEventListener('click', () => this._emit('backCampaign'));
+      this._wireResult();
+      this._bindLang();
       return;
     }
 
     this.overlay.innerHTML = `
       <div class="screen screen-result ${won ? 'win' : 'lose'}">
-        <h2>${won ? 'CHIẾN THẮNG!' : 'THUA RỒI...'}</h2>
+        ${langToggleHtml('lang-toggle-corner')}
+        <h2>${won ? t('match.titleWin') : t('match.titleLose')}</h2>
         <p class="stars">${starStr}</p>
-        ${won && moraleGain ? `<p class="meta-gain">+${moraleGain} 🔥 Nhuệ Khí</p>` : ''}
-        ${won && rank ? `<p class="lb-rank">Hạng BXH: #${rank}</p>` : ''}
+        ${won && moraleGain ? `<p class="meta-gain">${t('match.moraleGain', { n: moraleGain })}</p>` : ''}
+        ${won && rank ? `<p class="lb-rank">${t('match.lbRank', { rank })}</p>` : ''}
         ${!won && failReason ? `<p class="fail-reason">${reasonMap[failReason] ?? failReason}</p>` : ''}
-        <p class="match-name">${match.name}</p>
+        <p class="match-name">${esc(lm.name)}</p>
         <div class="result-actions">
-          ${canContinue ? `<button class="btn btn-primary" data-action="continue">🍀 Tiếp tục Vòng Thả (${retryTokens})</button>` : ''}
-          <button class="btn btn-primary" data-action="retry">${won ? 'Chơi lại' : 'Thử lại'}</button>
-          ${won ? '<button class="btn btn-secondary" data-action="share">Chia sẻ</button>' : ''}
-          <button class="btn btn-secondary" data-action="backCampaign">Chọn trận</button>
+          ${canContinue ? `<button class="btn btn-primary" data-action="continue">${t('match.continueChase', { n: retryTokens })}</button>` : ''}
+          <button class="btn btn-primary" data-action="retry">${won ? t('match.replay') : t('match.retry')}</button>
+          ${won ? `<button class="btn btn-secondary" data-action="share">${t('match.share')}</button>` : ''}
+          <button class="btn btn-secondary" data-action="backCampaign">${t('match.pickMatch')}</button>
         </div>
       </div>
     `;
     this.root.classList.remove('finale', 'match-end-win-glow', 'match-end-lose-glow');
+    this._wireResult();
+    this._bindLang();
+  }
 
+  _wireResult() {
     this.overlay.querySelector('[data-action="continue"]')?.addEventListener('click', () => this._emit('continueChase'));
     this.overlay.querySelector('[data-action="retry"]')?.addEventListener('click', () => this._emit('retry'));
     this.overlay.querySelector('[data-action="share"]')?.addEventListener('click', () => this._emit('share'));

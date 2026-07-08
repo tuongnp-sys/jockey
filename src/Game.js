@@ -7,6 +7,7 @@ import { ParticleSystem } from './Particles.js';
 import { AudioManager } from './Audio.js';
 import { Leaderboard } from './Leaderboard.js';
 import { MetaShop } from './MetaShop.js';
+import { onLangChange, t, canvasFont, localizedRound, localizedMatch, defaultPlayerName } from './i18n.js';
 
 export class Game {
   constructor({ canvas, constants, skills, campaign, buffs, ui }) {
@@ -21,7 +22,8 @@ export class Game {
     this.audio = new AudioManager();
     this.progress = this._loadProgress();
     this.metaShop = new MetaShop(buffs, this.progress);
-    this.playerName = this.progress.playerName || localStorage.getItem('jockey_player_name') || 'Nài Bò';
+    this.playerName = this.progress.playerName || localStorage.getItem('jockey_player_name') || defaultPlayerName();
+    this.shopErrCode = null;
 
     this.scene = 'splash';
     this.splashTimer = 2.8;
@@ -79,11 +81,11 @@ export class Game {
     });
     this.ui.on('share', () => this._shareResult());
     this.ui.on('saveName', (name) => {
-      this.playerName = name.slice(0, 16) || 'Nài Bò';
+      this.playerName = name.slice(0, 16) || defaultPlayerName();
       this.progress.playerName = this.playerName;
       localStorage.setItem('jockey_player_name', this.playerName);
       this._saveProgress();
-      this.ui.showMenu(this.audio.enabled, this.progress);
+      this.ui.flashNameSaved(this.playerName);
     });
     this.ui.on('closeTutorial', () => {
       this.progress.tutorialDone = true;
@@ -95,6 +97,81 @@ export class Game {
     this.canvas.addEventListener('pointerdown', () => {
       if (this.scene === 'splash') this.splashTimer = 0;
     });
+
+    onLangChange(() => this.refreshLanguage());
+  }
+
+  refreshLanguage() {
+    const screen = this.ui.getCurrentScreen();
+    if (this.ui.isInstallGuideOpen() || screen === 'install') {
+      this.ui.showInstallGuide(this.ui._lastInstallResult);
+      return;
+    }
+    if (screen === 'tutorial') {
+      this.ui.showTutorial();
+      return;
+    }
+    if (screen === 'leaderboard') {
+      this.ui.showLeaderboard(Leaderboard.getTop(10), Leaderboard.getWeeklyTop(5));
+      return;
+    }
+    if (screen === 'shop') {
+      this.ui.showShop(this.buffs, this.metaShop, this.shopErrCode);
+      return;
+    }
+
+    switch (this.scene) {
+      case 'splash':
+        break;
+      case 'menu':
+        this.ui.showMenu(this.audio.enabled, this.progress);
+        break;
+      case 'campaign':
+        this.ui.showCampaign(this.campaign.rounds, this.progress);
+        break;
+      case 'loadout':
+        if (this.pendingRound && this.pendingMatch) {
+          this.ui.showLoadout(this.pendingRound, this.pendingMatch, this.buffs, this.metaShop);
+        }
+        break;
+      case 'pre_race':
+        if (this.currentRound && this.currentMatch) {
+          this.ui.showPreRace(
+            this.currentRound,
+            this.currentMatch,
+            this.skills,
+            this.activeBuffEffects,
+            this.playerName,
+            this._getOpponentName(),
+          );
+          this.ui.updatePreRaceCountdown(this.preRaceTimer);
+        }
+        break;
+      case 'ho':
+        if (this.currentMatch) {
+          this.ui.showHUD(this.currentMatch, this.activeBuffEffects);
+          if (this.activeRound) this.ui.updateHoHUD(this.activeRound.getStats());
+        }
+        break;
+      case 'chase':
+        if (this.currentMatch && this.activeRound) {
+          this.ui.showChaseHUD(this.currentMatch, this.skills);
+          this.ui.updateChaseHUD(
+            this.activeRound.getStats(),
+            this.activeRound.distance,
+            this.activeRound.role,
+          );
+        }
+        break;
+      case 'match_end':
+        if (this.lastResult) this.ui.showMatchEnd(this.lastResult);
+        break;
+      case 'resolve':
+        if (this.lastResult) this.ui.showResult(this.lastResult);
+        break;
+      default:
+        break;
+    }
   }
 
   _initAudio() {
@@ -134,15 +211,12 @@ export class Game {
   }
 
   _getOpponentName() {
-    if (this.currentMatch?.boss) return 'Vua Bò Kiệt Tác';
-    if (this.currentRound?.opponentName) return this.currentRound.opponentName;
-    const fallback = {
-      easy: 'Đội Làng',
-      medium: 'Bò Sừng Dài',
-      hard: 'Nài Lão Luyện',
-      boss: 'Vua Bò',
-    };
-    return fallback[this.currentMatch?.aiTier] ?? 'Đối thủ';
+    if (this.currentMatch?.boss) return t('campaign.rounds.bay_nui.opponentName');
+    if (this.currentRound) {
+      const r = localizedRound(this.currentRound);
+      if (r.opponentName) return r.opponentName;
+    }
+    return t('app.opponent');
   }
 
   _enterCampaign() {
@@ -172,7 +246,8 @@ export class Game {
 
   showShop(errCode) {
     this.scene = 'campaign';
-    this.ui.showShop(this.buffs, this.metaShop, errCode);
+    this.shopErrCode = errCode ?? null;
+    this.ui.showShop(this.buffs, this.metaShop, this.shopErrCode);
   }
 
   showCampaign() {
@@ -335,15 +410,15 @@ export class Game {
         this.metaShop.addMorale(moraleGain);
         this._saveProgress();
       }
+      rank = Leaderboard.submit({
+        name: this.playerName,
+        matchId: this.currentMatch.id,
+        stars,
+        perfectRate: chaseStats?.perfectRate ?? 0,
+      });
       if (this.currentMatch.boss) {
         this.progress.bossDefeated = true;
         this._saveProgress();
-        rank = Leaderboard.submit({
-          name: this.playerName,
-          matchId: this.currentMatch.id,
-          stars,
-          perfectRate: chaseStats?.perfectRate ?? 0,
-        });
       }
     } else {
       this.audio.playLose();
@@ -380,14 +455,15 @@ export class Game {
   _shareResult() {
     const r = this.lastResult;
     if (!r) return;
+    const lm = localizedMatch(r.match);
     const text = r.won
-      ? `🏆 ${this.playerName} thắng ${r.match.name} (${r.stars}⭐) — Đua Bò Bảy Núi!`
-      : `🐂 ${this.playerName} đang luyện tập Đua Bò Bảy Núi`;
+      ? t('share.win', { name: this.playerName, match: lm.name, stars: r.stars })
+      : t('share.practice', { name: this.playerName });
     if (navigator.share) {
-      navigator.share({ title: 'Đua Bò Bảy Núi', text }).catch(() => {});
+      navigator.share({ title: t('share.title'), text }).catch(() => {});
     } else {
       navigator.clipboard?.writeText(text);
-      alert('Đã copy!');
+      alert(t('share.copied'));
     }
   }
 
@@ -475,19 +551,19 @@ export class Game {
     const h = this.canvas.logicalHeight || this.canvas.clientHeight;
     drawSky(ctx, getTheme('bay_nui'), w, h);
     ctx.textAlign = 'center';
-    ctx.font = 'bold 42px sans-serif';
+    ctx.font = canvasFont('bold', 42);
     ctx.fillStyle = '#FFB800';
-    ctx.fillText('ĐUA BÒ BẢY NÚI', w / 2, h * 0.42);
-    ctx.font = '16px sans-serif';
+    ctx.fillText(t('app.title'), w / 2, h * 0.42);
+    ctx.font = canvasFont('normal', 16);
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    ctx.fillText('① Vòng Hô (giữ làn) → ② Vòng Thả (châm bò)', w / 2, h * 0.52);
-    ctx.font = '13px sans-serif';
+    ctx.fillText(t('app.splashPhases'), w / 2, h * 0.52);
+    ctx.font = canvasFont('normal', 13);
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    ctx.fillText('Đuổi: giẫm bừa đối thủ · Chạy: giữ khoảng cách', w / 2, h * 0.58);
+    ctx.fillText(t('app.splashRoles'), w / 2, h * 0.58);
     const alpha = clamp(this.splashTimer / 0.5, 0, 1);
     ctx.fillStyle = `rgba(255,255,255,${alpha * 0.6})`;
-    ctx.font = '13px sans-serif';
-    ctx.fillText('Chạm để vào game', w / 2, h * 0.88);
+    ctx.font = canvasFont('normal', 13);
+    ctx.fillText(t('app.splashTap'), w / 2, h * 0.88);
   }
 
   start() {

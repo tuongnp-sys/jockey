@@ -15,11 +15,6 @@ export function parseBossActs(acts, trackLength) {
     act2EndMeters: chaseAct?.meters ?? Math.floor(trackLength * 0.45),
     act2MudShield: !!chaseAct?.bossMudShield,
     finaleMeters: finaleAct?.meters ?? 30,
-    labels: {
-      ho: 'HỒI 1 — Vòng Hô',
-      chase: 'HỒI 2 — Sóng Bùn Vua Bò',
-      finale: 'HỒI 3 — Giẫm Bừa Sinh Tử',
-    },
   };
 }
 
@@ -37,10 +32,11 @@ export function getBossChaseAct(bossActs, playerPos, trackLength) {
   return 2;
 }
 
+/** @returns {''|'chase.bossAct.ho'|'chase.bossAct.chase'|'chase.bossAct.finale'} */
 export function getBossActLabel(bossActs, actIndex) {
   if (!bossActs) return '';
-  if (actIndex === 1) return bossActs.labels.ho;
-  if (actIndex === 2) return bossActs.labels.chase;
-  if (actIndex === 3) return bossActs.labels.finale;
+  if (actIndex === 1) return 'chase.bossAct.ho';
+  if (actIndex === 2) return 'chase.bossAct.chase';
+  if (actIndex === 3) return 'chase.bossAct.finale';
   return '';
 }

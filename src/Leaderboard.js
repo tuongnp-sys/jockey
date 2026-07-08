@@ -28,13 +28,28 @@ export class Leaderboard {
     const entries = this.load();
     const ts = Date.now();
     const record = { ...entry, ts, week: weekId() };
-    entries.push(record);
+    const idx = entries.findIndex((e) => e.name === entry.name);
+    if (idx >= 0) {
+      const prev = entries[idx];
+      const better = entry.stars > prev.stars
+        || (entry.stars === prev.stars && entry.perfectRate > prev.perfectRate);
+      if (!better) {
+        entries.sort((a, b) => {
+          if (b.stars !== a.stars) return b.stars - a.stars;
+          return b.perfectRate - a.perfectRate;
+        });
+        return entries.findIndex((e) => e.name === entry.name) + 1;
+      }
+      entries[idx] = record;
+    } else {
+      entries.push(record);
+    }
     entries.sort((a, b) => {
       if (b.stars !== a.stars) return b.stars - a.stars;
       return b.perfectRate - a.perfectRate;
     });
     this.save(entries);
-    return entries.findIndex((e) => e.ts === ts) + 1;
+    return entries.findIndex((e) => e.name === entry.name) + 1;
   }
 
   static getTop(n = 10) {

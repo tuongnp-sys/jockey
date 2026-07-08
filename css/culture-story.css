@@ -1,0 +1,282 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  height: 100%;
+}
+
+body.culture-story-page {
+  margin: 0;
+  min-height: 100%;
+  font-family: Georgia, 'Palatino Linotype', 'Times New Roman', serif;
+  color: #1b5e3b;
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(90, 60, 30, 0.45), transparent 55%),
+    radial-gradient(ellipse at 80% 80%, rgba(60, 40, 20, 0.5), transparent 50%),
+    linear-gradient(160deg, #2a1c12 0%, #1a120c 45%, #0f0a07 100%);
+  padding: 24px 16px 32px;
+}
+
+.culture-page {
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.culture-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  gap: 12px;
+}
+
+.lang-toggle-culture {
+  margin-left: auto;
+}
+
+body.culture-en .silk-content {
+  font-family: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+}
+
+body:not(.culture-en) .culture-page {
+  font-family: 'Be Vietnam Pro', Georgia, serif;
+}
+
+.culture-nav a {
+  color: #e8d4a8;
+  text-decoration: none;
+  font-size: 0.9rem;
+  padding: 8px 14px;
+  border: 1px solid rgba(232, 212, 168, 0.35);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+  transition: background 0.2s, color 0.2s;
+}
+
+.culture-nav a:hover {
+  background: rgba(232, 212, 168, 0.15);
+  color: #fff8e7;
+}
+
+.culture-nav .tag {
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(232, 212, 168, 0.65);
+}
+
+/* Khung lụa */
+.silk-frame {
+  position: relative;
+  padding: 14px;
+  border-radius: 4px;
+  background:
+    linear-gradient(135deg, rgba(255, 230, 170, 0.35) 0%, transparent 40%),
+    linear-gradient(315deg, rgba(180, 140, 80, 0.2) 0%, transparent 45%),
+    linear-gradient(180deg, #f3e2b8 0%, #e8d09a 35%, #dcc388 70%, #d4b87a 100%);
+  box-shadow:
+    0 0 0 2px #8b6914,
+    0 0 0 6px rgba(139, 105, 20, 0.35),
+    0 24px 48px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.silk-frame::before,
+.silk-frame::after {
+  content: '';
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  border: 2px solid rgba(139, 105, 20, 0.5);
+  pointer-events: none;
+}
+
+.silk-frame::before {
+  top: 10px;
+  left: 10px;
+  border-right: none;
+  border-bottom: none;
+}
+
+.silk-frame::after {
+  bottom: 10px;
+  right: 10px;
+  border-left: none;
+  border-top: none;
+}
+
+.silk-scroll {
+  max-height: min(78vh, 820px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 28px 32px 36px;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 3px,
+      rgba(139, 105, 20, 0.03) 3px,
+      rgba(139, 105, 20, 0.03) 4px
+    ),
+    linear-gradient(180deg, rgba(255, 248, 230, 0.92) 0%, rgba(245, 228, 190, 0.95) 100%);
+  border: 1px solid rgba(139, 105, 20, 0.25);
+  box-shadow: inset 0 0 40px rgba(139, 105, 20, 0.08);
+  scrollbar-width: thin;
+  scrollbar-color: #8b6914 #f0e0c0;
+}
+
+.silk-scroll::-webkit-scrollbar {
+  width: 10px;
+}
+
+.silk-scroll::-webkit-scrollbar-track {
+  background: #f0e0c0;
+  border-radius: 5px;
+}
+
+.silk-scroll::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #a67c2a, #6b4f1a);
+  border-radius: 5px;
+  border: 2px solid #f0e0c0;
+}
+
+.silk-scroll::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #8b6914, #5a4010);
+}
+
+/* Nội dung markdown — màu xanh đậm, không kế thừa color:#fff từ styles.css */
+.silk-content {
+  font-size: 1.05rem;
+  line-height: 1.75;
+  color: #1b5e3b;
+}
+
+.silk-content p,
+.silk-content li {
+  color: #1b5e3b;
+}
+
+.silk-content h1 {
+  font-size: 1.65rem;
+  color: #5c3d1e;
+  margin: 0 0 0.35em;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.silk-content h1 + h1 {
+  font-size: 1.15rem;
+  font-weight: normal;
+  font-style: italic;
+  color: #6b4a28;
+  margin-bottom: 0.5em;
+}
+
+.silk-content h2 {
+  font-size: 1.25rem;
+  color: #6b4423;
+  margin: 1.75em 0 0.65em;
+  padding-bottom: 0.35em;
+  border-bottom: 1px solid rgba(139, 105, 20, 0.3);
+}
+
+.silk-content h3 {
+  font-size: 1.08rem;
+  color: #7a5230;
+  margin: 1.35em 0 0.5em;
+}
+
+.silk-content p {
+  margin: 0 0 1em;
+  text-align: justify;
+  hyphens: auto;
+}
+
+body.culture-story-page .silk-content strong {
+  color: #0d3d28;
+}
+
+body.culture-story-page .silk-content em {
+  color: #2a7a52;
+}
+
+.silk-content hr {
+  border: none;
+  height: 1px;
+  margin: 2em 0;
+  background: linear-gradient(90deg, transparent, rgba(139, 105, 20, 0.45), transparent);
+}
+
+.silk-content ul {
+  margin: 0 0 1em;
+  padding-left: 1.4em;
+}
+
+.silk-content li {
+  margin-bottom: 0.45em;
+}
+
+.silk-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1em 0 1.25em;
+  font-size: 0.95rem;
+}
+
+.silk-content th,
+.silk-content td {
+  border: 1px solid rgba(139, 105, 20, 0.35);
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.silk-content th {
+  background: rgba(139, 105, 20, 0.15);
+  color: #4a3018;
+}
+
+.silk-content tr:nth-child(even) td {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.silk-content blockquote {
+  margin: 1em 0;
+  padding: 12px 16px;
+  border-left: 3px solid #8b6914;
+  background: rgba(139, 105, 20, 0.08);
+  font-style: italic;
+}
+
+.silk-loading,
+.silk-error {
+  text-align: center;
+  padding: 48px 24px;
+  color: #6b4a28;
+}
+
+.silk-error a {
+  color: #8b4513;
+}
+
+@media (max-width: 600px) {
+  body {
+    padding: 12px 10px 20px;
+  }
+
+  .silk-scroll {
+    padding: 20px 18px 28px;
+    max-height: 82vh;
+  }
+
+  .silk-content {
+    font-size: 1rem;
+  }
+
+  .silk-content h1 {
+    font-size: 1.35rem;
+  }
+}
